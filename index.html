@@ -1,0 +1,1528 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Моя винилотека — Каталог виниловых пластинок</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            vinyl: {
+              bg: '#0b0b0f',
+              surface: '#14141a',
+              card: '#1c1c24',
+              border: '#2a2a36',
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background-color: #0b0b0f;
+      color: #f4f4f5;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    /* Текстура канавок винила */
+    .vinyl-disc {
+      box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.72), 0 10px 24px rgba(0, 0, 0, 0.65);
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .vinyl-sheen {
+      background: conic-gradient(
+        from 0deg,
+        transparent 0deg,
+        rgba(255, 255, 255, 0.16) 35deg,
+        transparent 75deg,
+        transparent 180deg,
+        rgba(255, 255, 255, 0.12) 215deg,
+        transparent 255deg
+      );
+    }
+    .record-card:hover .card-vinyl {
+      transform: translateX(22%);
+    }
+
+    /* Анимация диска в окне подробного просмотра */
+    .detail-vinyl-wrap {
+      animation: slideOutVinyl 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .detail-vinyl-spin {
+      animation: spinSlow 11s linear infinite;
+    }
+    @keyframes slideOutVinyl {
+      from { transform: translateX(-14%); }
+      to { transform: translateX(18%); }
+    }
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* Аккуратный скроллбар */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #14141a; }
+    ::-webkit-scrollbar-thumb { background: #2f2f3d; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #434357; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-amber-500/30 selection:text-amber-200 overflow-x-hidden">
+
+  <!-- Toast-уведомления -->
+  <div id="toast" class="fixed bottom-5 right-5 z-[120] hidden items-center gap-2.5 px-4 py-3 rounded-2xl bg-zinc-900/95 border border-amber-500/40 text-sm text-white shadow-2xl backdrop-blur">
+    <span id="toastIcon" class="text-amber-400 font-bold">●</span>
+    <span id="toastText">Готово</span>
+  </div>
+
+  <!-- Шапка -->
+  <header class="sticky top-0 z-30 border-b border-vinyl-border bg-vinyl-bg/90 backdrop-blur-xl">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <svg class="w-10 h-10 shrink-0 drop-shadow-lg" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="18" cy="18" r="16" fill="#18181b" stroke="#3f3f46" stroke-width="1" />
+          <circle cx="18" cy="18" r="12.5" stroke="#27272a" stroke-width="1.2" />
+          <circle cx="18" cy="18" r="9.5" stroke="#27272a" stroke-width="0.9" />
+          <path d="M9.5 11.5C11.5 9 14.5 7.5 18 7.5" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.6" stroke-linecap="round" />
+          <path d="M26.5 24.5C24.5 27 21.5 28.5 18 28.5" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.6" stroke-linecap="round" />
+          <circle cx="18" cy="18" r="5.5" fill="url(#vinylLabelGrad)" />
+          <circle cx="18" cy="18" r="1.4" fill="#0b0b0f" />
+          <defs>
+            <linearGradient id="vinylLabelGrad" x1="12.5" y1="12.5" x2="23.5" y2="23.5" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#fbbf24" />
+              <stop offset="1" stop-color="#ea580c" />
+            </linearGradient>
+          </defs>
+        </svg>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white truncate">Моя винилотека</h1>
+          <p id="modeSubtitle" class="text-[11px] text-zinc-400 truncate">Режим просмотра · Гость</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Меню «Данные» -->
+        <div class="relative">
+          <button id="dataMenuBtn" type="button" class="px-3 py-2 rounded-xl bg-vinyl-surface hover:bg-vinyl-card border border-vinyl-border text-xs sm:text-sm font-medium text-zinc-200 flex items-center gap-1.5 transition">
+            <span>Данные</span>
+            <svg class="w-3.5 h-3.5 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+          <div id="dataMenu" class="hidden absolute right-0 mt-2 w-60 rounded-2xl bg-vinyl-surface border border-vinyl-border shadow-2xl shadow-black/70 p-1.5 z-40">
+            <button id="openImportSourcesBtn" type="button" class="owner-only hidden w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-amber-300 font-medium transition">🌐 Импорт из открытых баз</button>
+            <button id="exportJsonBtn" type="button" class="w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-zinc-200 transition">⬇ Экспорт JSON</button>
+            <button id="exportCsvBtn" type="button" class="w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-zinc-200 transition">⬇ Экспорт CSV (Excel)</button>
+            <label class="owner-only hidden block w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-zinc-200 cursor-pointer transition">
+              ⬆ Импорт JSON
+              <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+            <div class="owner-only hidden my-1 border-t border-vinyl-border"></div>
+            <button id="changePinBtn" type="button" class="owner-only hidden w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-zinc-300 transition">🔑 Сменить PIN владельца</button>
+          </div>
+        </div>
+
+        <button id="addBtn" type="button" class="owner-only hidden px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs sm:text-sm shadow-lg shadow-amber-500/20 transition">
+          + Добавить
+        </button>
+
+        <button id="authBtn" type="button" class="px-3.5 py-2 rounded-xl bg-vinyl-card hover:bg-zinc-800 border border-vinyl-border text-xs sm:text-sm font-medium text-zinc-100 transition">
+          Вход для владельца
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- Статистика -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="rounded-2xl bg-vinyl-surface border border-vinyl-border p-4">
+        <p class="text-xs text-zinc-400 mb-1">Всего релизов</p>
+        <p id="statTotal" class="text-2xl font-bold text-white tabular-nums">0</p>
+      </div>
+      <div class="rounded-2xl bg-vinyl-surface border border-vinyl-border p-4">
+        <p class="text-xs text-zinc-400 mb-1">Пластинок (дисков)</p>
+        <p id="statDiscs" class="text-2xl font-bold text-amber-400 tabular-nums">0</p>
+      </div>
+      <button id="statFavCard" type="button" class="text-left rounded-2xl bg-vinyl-surface hover:border-amber-500/50 border border-vinyl-border p-4 transition">
+        <p class="text-xs text-zinc-400 mb-1">Избранное (фильтр)</p>
+        <p id="statFav" class="text-2xl font-bold text-rose-400 tabular-nums">0</p>
+      </button>
+      <div class="rounded-2xl bg-vinyl-surface border border-vinyl-border p-4">
+        <p class="text-xs text-zinc-400 mb-1">Общая стоимость</p>
+        <p id="statValue" class="text-2xl font-bold text-emerald-400 tabular-nums">0 ₽</p>
+      </div>
+    </section>
+
+    <!-- Поиск и фильтры -->
+    <section class="rounded-2xl bg-vinyl-surface border border-vinyl-border p-3 sm:p-4 flex flex-col lg:flex-row gap-3">
+      <div class="relative flex-1">
+        <svg class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+        <input id="searchInput" type="text" placeholder="Поиск по исполнителю, альбому, треку, лейблу, цвету..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white placeholder:text-zinc-500" />
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <select id="genreFilter" class="px-3 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border text-sm text-zinc-200 outline-none focus:border-amber-500">
+          <option value="">Все жанры</option>
+        </select>
+        <select id="sortSelect" class="px-3 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border text-sm text-zinc-200 outline-none focus:border-amber-500">
+          <option value="newest">Сначала новые</option>
+          <option value="rating_desc">По рейтингу (высокий)</option>
+          <option value="artist">По исполнителю (А–Я)</option>
+          <option value="year_desc">По году (новые)</option>
+          <option value="year_asc">По году (старые)</option>
+          <option value="price_desc">По цене (дорогие)</option>
+        </select>
+        <div class="flex rounded-xl bg-vinyl-card border border-vinyl-border p-1">
+          <button id="viewGridBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500 text-zinc-950 transition">Сетка</button>
+          <button id="viewTableBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">Таблица</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Сетка карточек -->
+    <section id="gridView" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"></section>
+
+    <!-- Таблица -->
+    <section id="tableView" class="hidden rounded-2xl bg-vinyl-surface border border-vinyl-border overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-vinyl-border text-xs uppercase tracking-wider text-zinc-400 bg-vinyl-card/50">
+              <th class="py-3 px-4">Релиз</th>
+              <th class="py-3 px-3">Жанр</th>
+              <th class="py-3 px-3">Год</th>
+              <th class="py-3 px-3">Формат / Цвет</th>
+              <th class="py-3 px-3">Состояние</th>
+              <th class="py-3 px-3 text-center">Рейтинг</th>
+              <th class="py-3 px-3 text-right">Цена</th>
+              <th class="py-3 px-4 text-right">★</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-vinyl-border text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Пустое состояние -->
+    <section id="emptyState" class="hidden text-center py-16 px-4 rounded-2xl border border-dashed border-vinyl-border bg-vinyl-surface/40">
+      <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-vinyl-card flex items-center justify-center text-2xl">💿</div>
+      <h3 class="text-lg font-semibold text-white mb-1">Ничего не найдено</h3>
+      <p class="text-sm text-zinc-400">Попробуйте изменить фильтры или добавьте новую пластинку.</p>
+    </section>
+  </main>
+
+  <!-- Модальное окно: Добавление / Редактирование -->
+  <div id="formModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl bg-vinyl-surface border border-vinyl-border shadow-2xl">
+      <div class="sticky top-0 z-10 flex items-center justify-between px-6 py-4 border-b border-vinyl-border bg-vinyl-surface/95 backdrop-blur">
+        <h2 id="formTitle" class="text-lg font-bold text-white">Добавить пластинку</h2>
+        <div class="flex items-center gap-2">
+          <button type="button" id="formSearchOnlineBtn" class="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-xs font-medium text-amber-300 transition">🌐 Найти в сети</button>
+          <button type="button" data-close="formModal" class="w-8 h-8 rounded-full hover:bg-vinyl-card text-zinc-400 hover:text-white flex items-center justify-center">✕</button>
+        </div>
+      </div>
+
+      <form id="recordForm" class="p-6 space-y-4">
+        <input type="hidden" id="fId" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Исполнитель *</label>
+            <input id="fArtist" type="text" required placeholder="Pink Floyd" class="w-full px-3.5 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Название альбома *</label>
+            <input id="fTitle" type="text" required placeholder="The Dark Side of the Moon" class="w-full px-3.5 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Год</label>
+            <input id="fYear" type="number" min="1900" max="2035" placeholder="1973" class="w-full px-3.5 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Жанры (через запятую)</label>
+            <input id="fGenre" type="text" placeholder="Rock, Progressive Rock" class="w-full px-3.5 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Страна</label>
+            <input id="fCountry" type="text" placeholder="UK" class="w-full px-3.5 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none text-sm text-zinc-200">
+            <input id="fFavorite" type="checkbox" class="w-4 h-4 accent-amber-500 rounded" />
+            <span>Добавить в избранное</span>
+          </label>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-medium text-zinc-400">Рейтинг:</span>
+            <input type="hidden" id="fRating" value="0" />
+            <div id="fRatingStars" class="flex items-center gap-1">
+              <button type="button" data-star="1" class="text-xl leading-none text-zinc-600 hover:text-amber-400 transition">★</button>
+              <button type="button" data-star="2" class="text-xl leading-none text-zinc-600 hover:text-amber-400 transition">★</button>
+              <button type="button" data-star="3" class="text-xl leading-none text-zinc-600 hover:text-amber-400 transition">★</button>
+              <button type="button" data-star="4" class="text-xl leading-none text-zinc-600 hover:text-amber-400 transition">★</button>
+              <button type="button" data-star="5" class="text-xl leading-none text-zinc-600 hover:text-amber-400 transition">★</button>
+            </div>
+            <button type="button" id="fRatingClearBtn" class="text-[11px] text-zinc-500 hover:text-zinc-300 ml-1" title="Сбросить рейтинг">✕</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Год</label>
+            <input id="fYear" type="number" min="1900" max="2035" placeholder="1973" class="w-full px-3.5 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Жанр</label>
+            <input id="fGenre" type="text" placeholder="Progressive Rock" class="w-full px-3.5 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Страна</label>
+            <input id="fCountry" type="text" placeholder="UK" class="w-full px-3.5 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Лейбл</label>
+            <input id="fLabel" type="text" placeholder="Harvest" class="w-full px-3.5 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Каталожный номер</label>
+            <input id="fCatno" type="text" placeholder="SHVL 804" class="w-full px-3.5 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Формат</label>
+            <select id="fFormat" class="w-full px-3 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white">
+              <option value="LP">LP</option>
+              <option value="2×LP">2×LP</option>
+              <option value="3×LP">3×LP</option>
+              <option value="Box Set">Box Set</option>
+              <option value="EP">EP</option>
+              <option value='7"'>7"</option>
+              <option value='12"'>12"</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Дисков</label>
+            <input id="fDiscs" type="number" min="1" max="50" value="1" required class="w-full px-3 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Media</label>
+            <select id="fMediaCond" class="w-full px-3 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white">
+              <option value="M">M</option>
+              <option value="NM" selected>NM</option>
+              <option value="VG+">VG+</option>
+              <option value="VG">VG</option>
+              <option value="G+">G+</option>
+              <option value="G">G</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Sleeve</label>
+            <select id="fSleeveCond" class="w-full px-3 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white">
+              <option value="M">M</option>
+              <option value="NM" selected>NM</option>
+              <option value="VG+">VG+</option>
+              <option value="VG">VG</option>
+              <option value="G+">G+</option>
+              <option value="G">G</option>
+            </select>
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Цена (₽)</label>
+            <input id="fPrice" type="number" min="0" step="50" placeholder="3500" class="w-full px-3 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white tabular-nums" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-zinc-400 mb-1.5">Цвет пластинки</label>
+          <div class="flex items-center gap-3">
+            <span id="fColorPreview" class="w-9 h-9 rounded-full shrink-0 border border-white/15 vinyl-disc"></span>
+            <div class="relative flex-1">
+              <input id="fColor" type="text" autocomplete="off" placeholder="Выберите или введите цвет..." class="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" />
+              <button id="fColorToggleBtn" type="button" class="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white flex items-center justify-center transition" aria-label="Показать список цветов">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+              </button>
+              <div id="fColorMenu" class="hidden absolute left-0 right-0 mt-1.5 max-h-56 overflow-y-auto rounded-2xl bg-vinyl-surface border border-vinyl-border shadow-2xl shadow-black/80 p-1.5 z-50"></div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-zinc-400 mb-1.5">Обложка (URL)</label>
+          <input id="fCover" type="url" placeholder="https://..." class="w-full px-3.5 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-zinc-400 mb-1.5">Список композиций (по одной на строку)</label>
+          <textarea id="fTracklist" rows="6" placeholder="A1. Speak to Me&#10;A2. Breathe&#10;B1. Money" class="w-full px-3.5 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white font-mono leading-relaxed"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-zinc-400 mb-1.5">Заметки</label>
+          <textarea id="fNotes" rows="2" placeholder="Особенности пресса, наличие вкладки или плаката..." class="w-full px-3.5 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white"></textarea>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-vinyl-border">
+          <button type="button" data-close="formModal" class="px-4 py-2.5 rounded-xl bg-vinyl-card hover:bg-zinc-800 text-sm text-zinc-200 transition">Отмена</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-sm transition">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Подробный просмотр -->
+  <div id="detailModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="detailContent" class="w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-3xl bg-vinyl-surface border border-vinyl-border shadow-2xl p-6 relative"></div>
+  </div>
+
+  <!-- Модальное окно: Вход владельца / смена PIN -->
+  <div id="pinModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-3xl bg-vinyl-surface border border-vinyl-border shadow-2xl p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="pinTitle" class="text-lg font-bold text-white">Вход для владельца</h3>
+        <button type="button" data-close="pinModal" class="w-8 h-8 rounded-full hover:bg-vinyl-card text-zinc-400 hover:text-white flex items-center justify-center">✕</button>
+      </div>
+      <p id="pinDesc" class="text-xs text-zinc-400">Введите PIN-код для режима редактирования (по умолчанию: <span class="text-amber-400 font-mono">1234</span>).</p>
+      <input id="pinInput" type="password" inputmode="numeric" placeholder="••••" class="w-full px-4 py-3 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-center text-lg tracking-[0.4em] text-white" />
+      <p id="pinError" class="hidden text-xs text-rose-400">Неверный PIN-код</p>
+      <button id="pinSubmitBtn" type="button" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-sm transition">Подтвердить</button>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Подтверждение удаления -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-3xl bg-vinyl-surface border border-vinyl-border shadow-2xl p-6 space-y-4">
+      <h3 class="text-lg font-bold text-white">Удалить пластинку?</h3>
+      <p id="confirmText" class="text-sm text-zinc-400">Это действие нельзя отменить.</p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" data-close="confirmModal" class="px-4 py-2 rounded-xl bg-vinyl-card hover:bg-zinc-800 text-sm text-zinc-200 transition">Отмена</button>
+        <button id="confirmDeleteBtn" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-semibold text-white transition">Удалить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Импорт из открытых источников -->
+  <div id="importModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-3xl bg-vinyl-surface border border-vinyl-border shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-vinyl-border">
+        <h2 class="text-lg font-bold text-white">Импорт из открытых источников</h2>
+        <button type="button" data-close="importModal" class="w-8 h-8 rounded-full hover:bg-vinyl-card text-zinc-400 hover:text-white flex items-center justify-center">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4 border-b border-vinyl-border">
+        <div class="flex flex-wrap gap-2">
+          <button data-source="itunes" class="src-tab px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-zinc-950 transition">iTunes</button>
+          <button data-source="musicbrainz" class="src-tab px-4 py-2 rounded-xl text-xs font-semibold bg-vinyl-card text-zinc-300 hover:text-white transition">MusicBrainz</button>
+          <button data-source="discogs" class="src-tab px-4 py-2 rounded-xl text-xs font-semibold bg-vinyl-card text-zinc-300 hover:text-white transition">Discogs</button>
+        </div>
+        <div id="discogsTokenBox" class="hidden">
+          <label class="block text-[11px] text-zinc-400 mb-1">Discogs Personal Access Token (необязательно, сохраняется локально)</label>
+          <input id="discogsTokenInput" type="password" placeholder="Вставьте токен с discogs.com/settings/developers" class="w-full px-3.5 py-2 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-xs text-white" />
+        </div>
+        <form id="sourceSearchForm" class="flex flex-col sm:flex-row gap-2">
+          <input id="sourceSearchInput" type="text" placeholder="Исполнитель, альбом или каталожный номер..." class="flex-1 px-4 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" />
+          <button id="sourceSearchSubmitBtn" type="submit" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-sm transition shrink-0">Найти</button>
+        </form>
+        <div id="importStatusBar" class="hidden flex items-center gap-2 text-xs text-amber-300">
+          <span class="w-3.5 h-3.5 rounded-full border-2 border-amber-400 border-t-transparent animate-spin"></span>
+          <span id="importStatusText">Поиск...</span>
+        </div>
+      </div>
+      <div id="sourceResults" class="flex-1 overflow-y-auto p-5 space-y-2.5 min-h-[200px]">
+        <p class="text-sm text-zinc-500 text-center py-8">Введите запрос для поиска релиза.</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'vinylvault_records_v4';
+      const PIN_KEY = 'vinylvault_owner_pin_v4';
+      const DISCOGS_TOKEN_KEY = 'vinylvault_discogs_token_v4';
+
+      const DEMO_RECORDS = [
+        {
+          id: 'demo-1',
+          artist: 'Pink Floyd',
+          title: 'The Dark Side of the Moon',
+          year: 1973,
+          label: 'Harvest',
+          catno: 'SHVL 804',
+          country: 'UK',
+          genre: 'Progressive Rock, Psychedelic Rock',
+          rating: 5,
+          format: 'LP',
+          discs: 1,
+          mediaCond: 'VG+',
+          sleeveCond: 'VG+',
+          price: 4900,
+          color: 'Чёрный',
+          cover: '',
+          favorite: true,
+          notes: 'Классический гейтфолд, тёплый аналоговый звук.',
+          tracklist: [
+            'A1. Speak to Me (1:08)',
+            'A2. Breathe (2:48)',
+            'A3. On the Run (3:35)',
+            'A4. Time (7:05)',
+            'A5. The Great Gig in the Sky (4:44)',
+            'B1. Money (6:23)',
+            'B2. Us and Them (7:49)',
+            'B3. Any Colour You Like (3:26)',
+            'B4. Brain Damage (3:46)',
+            'B5. Eclipse (2:01)'
+          ].join('\n'),
+          createdAt: 1700000006
+        },
+        {
+          id: 'demo-2',
+          artist: 'Кино',
+          title: 'Группа крови',
+          year: 1988,
+          label: 'Maschina Records',
+          catno: 'MASHLP-018',
+          country: 'Россия',
+          genre: 'Post-Punk, Rock',
+          rating: 5,
+          format: 'LP',
+          discs: 1,
+          mediaCond: 'NM',
+          sleeveCond: 'NM',
+          price: 3500,
+          color: 'Красный',
+          cover: '',
+          favorite: true,
+          notes: 'Лимитированное переиздание на красном виниле.',
+          tracklist: [
+            'A1. Группа крови (4:45)',
+            'A2. Закрой за мной дверь, я ухожу (4:17)',
+            'A3. Война (4:04)',
+            'A4. Спокойная ночь (6:07)',
+            'A5. Мама, мы все сошли с ума (4:06)',
+            'B1. Бошетунмай (4:08)',
+            'B2. В наших глазах (3:34)',
+            'B3. Попробуй спеть вместе со мной (4:35)',
+            'B4. Прохожий (3:39)',
+            'B5. Дальше действовать будем мы (3:56)',
+            'B6. Легенда (4:10)'
+          ].join('\n'),
+          createdAt: 1700000005
+        },
+        {
+          id: 'demo-3',
+          artist: 'Miles Davis',
+          title: 'Kind of Blue',
+          year: 1959,
+          label: 'Columbia',
+          catno: 'CS 8163',
+          country: 'USA',
+          genre: 'Jazz, Modal Jazz',
+          rating: 5,
+          format: 'LP',
+          discs: 1,
+          mediaCond: 'NM',
+          sleeveCond: 'VG+',
+          price: 4200,
+          color: 'Синий',
+          cover: '',
+          favorite: true,
+          notes: 'Переиздание на синем полупрозрачном виниле.',
+          tracklist: [
+            'A1. So What (9:22)',
+            'A2. Freddie Freeloader (9:46)',
+            'A3. Blue in Green (5:37)',
+            'B1. All Blues (11:33)',
+            'B2. Flamenco Sketches (9:26)'
+          ].join('\n'),
+          createdAt: 1700000004
+        },
+        {
+          id: 'demo-4',
+          artist: 'Daft Punk',
+          title: 'Random Access Memories',
+          year: 2013,
+          label: 'Columbia',
+          catno: '88883716861',
+          country: 'EU',
+          genre: 'Electronic, Disco',
+          rating: 4,
+          format: '2×LP',
+          discs: 2,
+          mediaCond: 'NM',
+          sleeveCond: 'NM',
+          price: 5500,
+          color: 'Золотой',
+          cover: '',
+          favorite: false,
+          notes: 'Двойной 180-граммовый винил с буклетом.',
+          tracklist: [
+            'A1. Give Life Back to Music (4:34)',
+            'A2. The Game of Love (5:21)',
+            'A3. Giorgio by Moroder (9:04)',
+            'B1. Within (3:48)',
+            'B2. Instant Crush (5:37)',
+            'B3. Lose Yourself to Dance (5:53)',
+            'C1. Touch (8:18)',
+            'C2. Get Lucky (6:07)',
+            'C3. Beyond (4:50)',
+            'D1. Motherboard (5:41)',
+            'D2. Fragments of Time (4:39)',
+            'D3. Doin\' It Right (4:11)',
+            'D4. Contact (6:21)'
+          ].join('\n'),
+          createdAt: 1700000003
+        },
+        {
+          id: 'demo-5',
+          artist: 'Nirvana',
+          title: 'Nevermind',
+          year: 1991,
+          label: 'DGC',
+          catno: 'DGC-24425',
+          country: 'USA',
+          genre: 'Grunge, Rock',
+          rating: 4,
+          format: 'LP',
+          discs: 1,
+          mediaCond: 'VG+',
+          sleeveCond: 'VG',
+          price: 3200,
+          color: 'Прозрачный',
+          cover: '',
+          favorite: false,
+          notes: 'Хорошее состояние, лёгкий песок на вступлении.',
+          tracklist: [
+            'A1. Smells Like Teen Spirit (5:01)',
+            'A2. In Bloom (4:14)',
+            'A3. Come as You Are (3:39)',
+            'A4. Breed (3:03)',
+            'A5. Lithium (4:17)',
+            'A6. Polly (2:57)',
+            'B1. Territorial Pissings (2:22)',
+            'B2. Drain You (3:43)',
+            'B3. Lounge Act (2:36)',
+            'B4. Stay Away (3:32)',
+            'B5. On a Plain (3:16)',
+            'B6. Something in the Way (3:52)'
+          ].join('\n'),
+          createdAt: 1700000002
+        },
+        {
+          id: 'demo-6',
+          artist: 'Queen',
+          title: 'A Night at the Opera',
+          year: 1975,
+          label: 'EMI',
+          catno: 'EMTC 103',
+          country: 'UK',
+          genre: 'Rock, Classic Rock',
+          rating: 5,
+          format: 'LP',
+          discs: 1,
+          mediaCond: 'NM',
+          sleeveCond: 'NM',
+          price: 2800,
+          color: 'Белый',
+          cover: '',
+          favorite: false,
+          notes: 'Тиснёный белый конверт.',
+          tracklist: [
+            'A1. Death on Two Legs (3:43)',
+            'A2. Lazing on a Sunday Afternoon (1:07)',
+            'A3. I\'m in Love with My Car (3:05)',
+            'A4. You\'re My Best Friend (2:52)',
+            'A5. \'39 (3:31)',
+            'A6. Sweet Lady (4:03)',
+            'A7. Seaside Rendezvous (2:15)',
+            'B1. The Prophet\'s Song (8:21)',
+            'B2. Love of My Life (3:39)',
+            'B3. Good Company (3:23)',
+            'B4. Bohemian Rhapsody (5:55)',
+            'B5. God Save the Queen (1:11)'
+          ].join('\n'),
+          createdAt: 1700000001
+        }
+      ];
+
+      let records = [];
+      let isOwner = false;
+      let viewMode = 'grid';
+      let onlyFav = false;
+      let pendingDeleteId = null;
+      let pinMode = 'login';
+      let activeSource = 'itunes';
+
+      const $ = (id) => document.getElementById(id);
+
+      function showToast(text, icon = '✓') {
+        const toast = $('toast');
+        $('toastText').textContent = text;
+        $('toastIcon').textContent = icon;
+        toast.classList.remove('hidden');
+        toast.classList.add('flex');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => {
+          toast.classList.add('hidden');
+          toast.classList.remove('flex');
+        }, 3200);
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function formatPrice(val) {
+        const num = Number(val) || 0;
+        return new Intl.NumberFormat('ru-RU').format(num) + ' ₽';
+      }
+
+      function formatMs(ms) {
+        const totalSec = Math.floor((Number(ms) || 0) / 1000);
+        if (!totalSec) return '';
+        const m = Math.floor(totalSec / 60);
+        const s = totalSec % 60;
+        return `${m}:${String(s).padStart(2, '0')}`;
+      }
+
+      function parseTracklistLines(tracklist) {
+        if (Array.isArray(tracklist)) return tracklist.map((s) => String(s).trim()).filter(Boolean);
+        return String(tracklist || '').split('\n').map((s) => s.trim()).filter(Boolean);
+      }
+
+      function parseGenres(genreStr) {
+        if (Array.isArray(genreStr)) return genreStr.map((g) => String(g).trim()).filter(Boolean);
+        return String(genreStr || '').split(',').map((g) => g.trim()).filter(Boolean);
+      }
+
+      function renderStarsHTML(rating, sizeClass = 'text-xs') {
+        const r = Math.max(0, Math.min(5, Number(rating) || 0));
+        if (!r) return `<span class="${sizeClass} text-zinc-600">—</span>`;
+        let html = `<span class="${sizeClass} tracking-tight inline-flex items-center" title="Рейтинг: ${r} из 5">`;
+        for (let i = 1; i <= 5; i++) {
+          html += `<span class="${i <= r ? 'text-amber-400' : 'text-zinc-700'}">★</span>`;
+        }
+        return html + '</span>';
+      }
+
+      function setFormRating(val) {
+        const r = Math.max(0, Math.min(5, Number(val) || 0));
+        $('fRating').value = String(r);
+        document.querySelectorAll('#fRatingStars [data-star]').forEach((btn) => {
+          const s = Number(btn.dataset.star);
+          btn.classList.toggle('text-amber-400', s <= r);
+          btn.classList.toggle('text-zinc-600', s > r);
+        });
+      }
+
+      function getVinylStyle(colorName) {
+        const c = String(colorName || '').trim().toLowerCase();
+        const grooves = 'repeating-radial-gradient(circle at center, rgba(0,0,0,0.28) 0px, rgba(0,0,0,0.28) 1px, transparent 2px, transparent 4px)';
+        if (c.includes('красн') || c.includes('red')) return `background: ${grooves}, radial-gradient(circle at center, #7f1d1d 0%, #dc2626 65%, #991b1b 100%);`;
+        if (c.includes('син') || c.includes('голуб') || c.includes('blue')) return `background: ${grooves}, radial-gradient(circle at center, #1e3a8a 0%, #2563eb 65%, #1d4ed8 100%);`;
+        if (c.includes('прозрач') || c.includes('clear')) return `background: ${grooves}, radial-gradient(circle at center, rgba(255,255,255,0.28) 0%, rgba(212,212,216,0.18) 65%, rgba(255,255,255,0.35) 100%);`;
+        if (c.includes('бел') || c.includes('white')) return `background: ${grooves}, radial-gradient(circle at center, #d4d4d8 0%, #f4f4f5 65%, #e4e4e7 100%);`;
+        if (c.includes('золот') || c.includes('gold')) return `background: ${grooves}, radial-gradient(circle at center, #78350f 0%, #f59e0b 55%, #b45309 100%);`;
+        if (c.includes('зелён') || c.includes('зелен') || c.includes('green')) return `background: ${grooves}, radial-gradient(circle at center, #14532d 0%, #16a34a 65%, #15803d 100%);`;
+        if (c.includes('жёлт') || c.includes('желт') || c.includes('yellow')) return `background: ${grooves}, radial-gradient(circle at center, #713f12 0%, #eab308 65%, #ca8a04 100%);`;
+        if (c.includes('оранж') || c.includes('orange')) return `background: ${grooves}, radial-gradient(circle at center, #7c2d12 0%, #f97316 65%, #ea580c 100%);`;
+        if (c.includes('фиолет') || c.includes('purple')) return `background: ${grooves}, radial-gradient(circle at center, #3b0764 0%, #9333ea 65%, #6b21a8 100%);`;
+        if (c.includes('розов') || c.includes('pink')) return `background: ${grooves}, radial-gradient(circle at center, #831843 0%, #ec4899 65%, #be185d 100%);`;
+        if (c.includes('мрамор') || c.includes('splatter')) return `background: ${grooves}, conic-gradient(from 40deg, #18181b 0deg, #e4e4e7 60deg, #f59e0b 120deg, #27272a 180deg, #f43f5e 240deg, #d4d4d8 300deg, #18181b 360deg);`;
+        return `background: ${grooves}, radial-gradient(circle at center, #09090b 0%, #18181b 60%, #09090b 100%);`;
+      }
+
+      function coverGradient(seed) {
+        const palettes = [
+          'from-amber-700 via-orange-900 to-zinc-950',
+          'from-indigo-700 via-slate-900 to-zinc-950',
+          'from-rose-700 via-red-950 to-zinc-950',
+          'from-emerald-700 via-teal-950 to-zinc-950',
+          'from-violet-700 via-purple-950 to-zinc-950',
+          'from-sky-700 via-blue-950 to-zinc-950'
+        ];
+        let hash = 0;
+        const s = String(seed || '');
+        for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
+        return palettes[hash % palettes.length];
+      }
+
+      function coverHTML(rec) {
+        const title = rec.title || '';
+        const artist = rec.artist || '';
+        if (rec.cover) {
+          return `<img src="${escapeHtml(rec.cover)}" alt="${escapeHtml(title)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" class="w-full h-full object-cover" />
+            <div style="display:none" class="w-full h-full bg-gradient-to-br ${coverGradient(artist + title)} p-4 flex-col justify-between">
+              <span class="text-[10px] uppercase tracking-widest text-white/70 truncate">${escapeHtml(rec.genre || 'Vinyl')}</span>
+              <div>
+                <div class="text-sm font-bold text-white leading-tight line-clamp-2">${escapeHtml(title)}</div>
+                <div class="text-xs text-white/75 truncate mt-0.5">${escapeHtml(artist)}</div>
+              </div>
+            </div>`;
+        }
+        return `<div class="w-full h-full bg-gradient-to-br ${coverGradient(artist + title)} p-4 flex flex-col justify-between">
+          <span class="text-[10px] uppercase tracking-widest text-white/70 truncate">${escapeHtml(rec.genre || 'Vinyl')}</span>
+          <div>
+            <div class="text-sm font-bold text-white leading-tight line-clamp-2">${escapeHtml(title)}</div>
+            <div class="text-xs text-white/75 truncate mt-0.5">${escapeHtml(artist)}</div>
+          </div>
+        </div>`;
+      }
+
+      function loadRecords() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              records = parsed;
+              return;
+            }
+          }
+        } catch (e) {}
+        records = DEMO_RECORDS.slice();
+        saveRecords();
+      }
+
+      function saveRecords() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+        } catch (e) {
+          showToast('Ошибка сохранения в localStorage', '!');
+        }
+      }
+
+      function updateAuthUI() {
+        document.querySelectorAll('.owner-only').forEach((el) => {
+          el.classList.toggle('hidden', !isOwner);
+        });
+        $('authBtn').textContent = isOwner ? 'Выйти' : 'Вход для владельца';
+        $('modeSubtitle').textContent = isOwner
+          ? 'Режим редактирования · Владелец'
+          : 'Режим просмотра · Гость';
+      }
+
+      function updateGenreOptions() {
+        const select = $('genreFilter');
+        const current = select.value;
+        const genreSet = new Set();
+        records.forEach((r) => parseGenres(r.genre).forEach((g) => genreSet.add(g)));
+        const genres = [...genreSet].sort((a, b) => a.localeCompare(b, 'ru'));
+        select.innerHTML = '<option value="">Все жанры</option>' + genres.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
+        select.value = genres.includes(current) ? current : '';
+      }
+
+      function getFiltered() {
+        const q = $('searchInput').value.trim().toLowerCase();
+        const genre = $('genreFilter').value;
+        const sort = $('sortSelect').value;
+
+        const list = records.filter((r) => {
+          if (onlyFav && !r.favorite) return false;
+          if (genre && !parseGenres(r.genre).includes(genre)) return false;
+          if (q) {
+            const hay = [r.artist, r.title, r.genre, r.label, r.catno, r.country, r.color, r.tracklist, r.notes].join(' ').toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        list.sort((a, b) => {
+          if (sort === 'rating_desc') return (Number(b.rating) || 0) - (Number(a.rating) || 0);
+          if (sort === 'artist') return (a.artist || '').localeCompare(b.artist || '', 'ru');
+          if (sort === 'year_desc') return (Number(b.year) || 0) - (Number(a.year) || 0);
+          if (sort === 'year_asc') return (Number(a.year) || 0) - (Number(b.year) || 0);
+          if (sort === 'price_desc') return (Number(b.price) || 0) - (Number(a.price) || 0);
+          return (b.createdAt || 0) - (a.createdAt || 0);
+        });
+        return list;
+      }
+
+      function render() {
+        updateGenreOptions();
+        const filtered = getFiltered();
+
+        const totalDiscs = records.reduce((s, r) => s + (Number(r.discs) || 1), 0);
+        const totalFav = records.filter((r) => r.favorite).length;
+        const totalVal = records.reduce((s, r) => s + (Number(r.price) || 0), 0);
+
+        $('statTotal').textContent = records.length;
+        $('statDiscs').textContent = totalDiscs;
+        $('statFav').textContent = totalFav;
+        $('statValue').textContent = formatPrice(totalVal);
+        $('statFavCard').classList.toggle('border-rose-500/60', onlyFav);
+
+        const empty = filtered.length === 0;
+        $('emptyState').classList.toggle('hidden', !empty);
+        $('gridView').classList.toggle('hidden', empty || viewMode !== 'grid');
+        $('tableView').classList.toggle('hidden', empty || viewMode !== 'table');
+
+        if (viewMode === 'grid') {
+          $('gridView').innerHTML = filtered.map((r) => {
+            const discs = Number(r.discs) || 1;
+            const tracksCount = parseTracklistLines(r.tracklist).length;
+            return `
+              <article data-open="${escapeHtml(r.id)}" class="record-card group cursor-pointer rounded-2xl bg-vinyl-surface border border-vinyl-border hover:border-amber-500/40 p-4 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/50 flex flex-col overflow-hidden">
+                <div class="relative aspect-square w-full mb-4 pr-7">
+                  <div class="card-vinyl absolute top-2 bottom-2 right-2 aspect-square rounded-full vinyl-disc flex items-center justify-center" style="${getVinylStyle(r.color)}">
+                    <div class="absolute inset-0 rounded-full vinyl-sheen"></div>
+                    <div class="w-1/3 h-1/3 rounded-full bg-gradient-to-br from-amber-300 to-amber-600 flex items-center justify-center">
+                      <div class="w-2 h-2 rounded-full bg-vinyl-bg"></div>
+                    </div>
+                  </div>
+                  <div class="relative z-10 w-full h-full rounded-xl overflow-hidden shadow-lg shadow-black/60 border border-white/10">
+                    ${coverHTML(r)}
+                    <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/70 backdrop-blur text-[10px] font-semibold text-amber-300 border border-amber-400/20">${discs}×LP</span>
+                    ${r.favorite ? '<span class="absolute top-2 right-2 text-rose-400 drop-shadow text-sm">★</span>' : ''}
+                  </div>
+                </div>
+                <h3 class="font-bold text-white truncate text-sm">${escapeHtml(r.title)}</h3>
+                <p class="text-xs text-zinc-400 truncate mt-0.5">${escapeHtml(r.artist)} · ${escapeHtml(r.year || '—')}</p>
+                ${r.rating ? `<div class="mt-1">${renderStarsHTML(r.rating, 'text-[11px]')}</div>` : ''}
+                ${parseGenres(r.genre).length ? `<div class="flex flex-wrap gap-1 mt-1.5">${parseGenres(r.genre).slice(0, 2).map((g) => `<span class="px-1.5 py-0.5 rounded bg-vinyl-card border border-vinyl-border text-[10px] text-zinc-300 truncate max-w-[120px]">${escapeHtml(g)}</span>`).join('')}</div>` : ''}
+                <div class="mt-auto pt-3 flex items-center justify-between gap-2 text-xs">
+                  <span class="text-zinc-500 truncate">${escapeHtml(r.color || 'Чёрный')}${tracksCount ? ` · ${tracksCount} тр.` : ''}</span>
+                  <span class="font-semibold text-emerald-400 tabular-nums shrink-0">${r.price ? formatPrice(r.price) : '—'}</span>
+                </div>
+              </article>
+            `;
+          }).join('');
+        } else {
+          $('tableBody').innerHTML = filtered.map((r) => {
+            const discs = Number(r.discs) || 1;
+            const genres = parseGenres(r.genre);
+            return `
+              <tr data-open="${escapeHtml(r.id)}" class="cursor-pointer hover:bg-vinyl-card/70 transition">
+                <td class="py-2.5 px-4">
+                  <div class="flex items-center gap-3 min-w-[200px]">
+                    <div class="w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-white/10">${coverHTML(r)}</div>
+                    <div class="min-w-0">
+                      <div class="font-semibold text-white truncate">${escapeHtml(r.title)}</div>
+                      <div class="text-xs text-zinc-400 truncate">${escapeHtml(r.artist)}</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="py-2.5 px-3 text-xs text-zinc-300">
+                  ${genres.length ? `<div class="flex flex-wrap gap-1 max-w-[180px]">${genres.map((g) => `<span class="px-1.5 py-0.5 rounded bg-vinyl-card border border-vinyl-border text-[10px] whitespace-nowrap">${escapeHtml(g)}</span>`).join('')}</div>` : '—'}
+                </td>
+                <td class="py-2.5 px-3 text-xs text-zinc-300 tabular-nums whitespace-nowrap">${escapeHtml(r.year || '—')}</td>
+                <td class="py-2.5 px-3 text-xs whitespace-nowrap">
+                  <span class="text-zinc-200">${escapeHtml(r.format || 'LP')}</span>
+                  <span class="text-amber-300/90 font-semibold">(${discs} шт.)</span>
+                  ${r.color ? `<div class="text-[10px] text-zinc-400 mt-0.5 truncate max-w-[140px]">${escapeHtml(r.color)}</div>` : ''}
+                </td>
+                <td class="py-2.5 px-3 text-xs text-zinc-300 whitespace-nowrap">${escapeHtml(r.mediaCond || '—')} / ${escapeHtml(r.sleeveCond || '—')}</td>
+                <td class="py-2.5 px-3 text-center whitespace-nowrap">${renderStarsHTML(r.rating, 'text-xs')}</td>
+                <td class="py-2.5 px-3 text-xs text-emerald-400 font-semibold text-right tabular-nums whitespace-nowrap">${r.price ? formatPrice(r.price) : '—'}</td>
+                <td class="py-2.5 px-4 text-right text-rose-400">${r.favorite ? '★' : ''}</td>
+              </tr>
+            `;
+          }).join('');
+        }
+      }
+
+      function openModal(id) { $(id).classList.remove('hidden'); }
+      function closeModal(id) { $(id).classList.add('hidden'); }
+
+      function openDetail(id) {
+        const r = records.find((x) => x.id === id);
+        if (!r) return;
+        const discs = Number(r.discs) || 1;
+        const tracks = parseTracklistLines(r.tracklist);
+
+        $('detailContent').innerHTML = `
+          <button type="button" data-close="detailModal" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-vinyl-card hover:bg-zinc-800 text-zinc-300 hover:text-white flex items-center justify-center z-20">✕</button>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+            <div class="relative aspect-square max-w-[290px] w-full mx-auto pr-10">
+              <div class="detail-vinyl-wrap absolute top-3 bottom-3 right-2 aspect-square rounded-full vinyl-disc flex items-center justify-center" style="${getVinylStyle(r.color)}">
+                <div class="detail-vinyl-spin absolute inset-0 rounded-full vinyl-sheen"></div>
+                <div class="w-1/3 h-1/3 rounded-full bg-gradient-to-br from-amber-300 to-amber-600 flex items-center justify-center">
+                  <div class="w-2.5 h-2.5 rounded-full bg-vinyl-bg"></div>
+                </div>
+              </div>
+              <div class="relative z-10 w-full h-full rounded-2xl overflow-hidden shadow-2xl border border-white/10">
+                ${coverHTML(r)}
+              </div>
+            </div>
+
+            <div class="space-y-4">
+              <div>
+                <div class="flex flex-wrap gap-1.5 mb-1.5">
+                  ${parseGenres(r.genre).length
+                    ? parseGenres(r.genre).map((g) => `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[10px] uppercase tracking-wider text-amber-300 font-semibold">${escapeHtml(g)}</span>`).join('')
+                    : `<span class="text-xs uppercase tracking-widest text-amber-400 font-semibold">Винил</span>`
+                  }
+                </div>
+                <h2 class="text-2xl font-bold text-white mt-1 leading-tight">${escapeHtml(r.title)}</h2>
+                <p class="text-base text-zinc-300 mt-0.5">${escapeHtml(r.artist)}</p>
+                ${r.rating ? `<div class="mt-2 flex items-center gap-2">${renderStarsHTML(r.rating, 'text-base')}<span class="text-xs text-zinc-400">${r.rating} / 5</span></div>` : ''}
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5 text-xs">
+                <div class="p-2.5 rounded-xl bg-vinyl-card border border-vinyl-border"><span class="text-zinc-500 block">Год</span><span class="text-zinc-100 font-medium">${escapeHtml(r.year || '—')}</span></div>
+                <div class="p-2.5 rounded-xl bg-vinyl-card border border-vinyl-border"><span class="text-zinc-500 block">Страна</span><span class="text-zinc-100 font-medium">${escapeHtml(r.country || '—')}</span></div>
+                <div class="p-2.5 rounded-xl bg-vinyl-card border border-vinyl-border"><span class="text-zinc-500 block">Лейбл / Кат.</span><span class="text-zinc-100 font-medium">${escapeHtml(r.label || '—')} ${r.catno ? '· ' + escapeHtml(r.catno) : ''}</span></div>
+                <div class="p-2.5 rounded-xl bg-vinyl-card border border-vinyl-border"><span class="text-zinc-500 block">Формат</span><span class="text-zinc-100 font-medium">${escapeHtml(r.format || 'LP')} (${discs} дисков)</span></div>
+                <div class="p-2.5 rounded-xl bg-vinyl-card border border-vinyl-border"><span class="text-zinc-500 block">Состояние</span><span class="text-zinc-100 font-medium">${escapeHtml(r.mediaCond || '—')} / ${escapeHtml(r.sleeveCond || '—')}</span></div>
+                <div class="p-2.5 rounded-xl bg-vinyl-card border border-vinyl-border"><span class="text-zinc-500 block">Цвет</span><span class="text-zinc-100 font-medium">${escapeHtml(r.color || 'Чёрный')}</span></div>
+              </div>
+
+              <div class="flex items-center justify-between p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                <span class="text-xs text-emerald-300">Оценка / Цена</span>
+                <span class="text-lg font-bold text-emerald-400 tabular-nums">${r.price ? formatPrice(r.price) : 'Не указана'}</span>
+              </div>
+
+              ${r.notes ? `<p class="text-sm text-zinc-300 bg-vinyl-card/60 p-3 rounded-xl border border-vinyl-border">${escapeHtml(r.notes)}</p>` : ''}
+
+              ${isOwner ? `
+                <div class="flex gap-2 pt-1">
+                  <button id="detailEditBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-sm transition">Редактировать</button>
+                  <button id="detailDeleteBtn" type="button" class="px-4 py-2.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/30 text-rose-300 text-sm font-medium transition">Удалить</button>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+          <div class="mt-6 pt-5 border-t border-vinyl-border">
+            <h3 class="text-xs uppercase tracking-widest text-zinc-400 font-semibold mb-3">Треклист (${tracks.length})</h3>
+            ${tracks.length ? `
+              <div class="max-h-60 overflow-y-auto pr-1 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                ${tracks.map((line) => {
+                  const m = line.match(/^([A-Z]\d+\.?|\d+\.)\s*(.*)$/);
+                  if (m) {
+                    return `<div class="px-3 py-2 rounded-lg bg-vinyl-card/75 border border-vinyl-border/60 text-xs flex items-baseline gap-2.5">
+                      <span class="text-amber-400 font-mono font-semibold w-7 shrink-0">${escapeHtml(m[1])}</span>
+                      <span class="text-zinc-200 leading-snug">${escapeHtml(m[2])}</span>
+                    </div>`;
+                  }
+                  return `<div class="px-3 py-2 rounded-lg bg-vinyl-card/75 border border-vinyl-border/60 text-xs text-zinc-200">${escapeHtml(line)}</div>`;
+                }).join('')}
+              </div>
+            ` : `<p class="text-xs text-zinc-500">Треклист пока не добавлен.</p>`}
+          </div>
+        `;
+        openModal('detailModal');
+
+        if (isOwner) {
+          $('detailEditBtn').onclick = () => { closeModal('detailModal'); openForm(r); };
+          $('detailDeleteBtn').onclick = () => {
+            pendingDeleteId = r.id;
+            $('confirmText').textContent = `Удалить «${r.artist} — ${r.title}» из каталога?`;
+            openModal('confirmModal');
+          };
+        }
+      }
+
+      function openForm(rec = null) {
+        $('formTitle').textContent = rec && rec.id ? 'Редактировать пластинку' : 'Добавить пластинку';
+        $('fId').value = rec?.id || '';
+        $('fArtist').value = rec?.artist || '';
+        $('fTitle').value = rec?.title || '';
+        $('fYear').value = rec?.year || '';
+        $('fGenre').value = rec?.genre || '';
+        $('fCountry').value = rec?.country || '';
+        $('fLabel').value = rec?.label || '';
+        $('fCatno').value = rec?.catno || '';
+        $('fFormat').value = rec?.format || 'LP';
+        $('fDiscs').value = rec?.discs || 1;
+        $('fMediaCond').value = rec?.mediaCond || 'NM';
+        $('fSleeveCond').value = rec?.sleeveCond || 'NM';
+        $('fPrice').value = rec?.price || '';
+        $('fColor').value = rec?.color || 'Чёрный';
+        $('fColorPreview').setAttribute('style', getVinylStyle($('fColor').value));
+        $('fCover').value = rec?.cover || '';
+        $('fTracklist').value = Array.isArray(rec?.tracklist) ? rec.tracklist.join('\n') : (rec?.tracklist || '');
+        $('fNotes').value = rec?.notes || '';
+        $('fFavorite').checked = !!rec?.favorite;
+        setFormRating(rec?.rating || 0);
+        openModal('formModal');
+      }
+
+      function setImportStatus(text, show) {
+        $('importStatusText').textContent = text;
+        $('importStatusBar').classList.toggle('hidden', !show);
+      }
+
+      async function fetchTracklistForItem(item) {
+        const result = { ...item, tracklist: item.tracklist || '' };
+        try {
+          if (item.source === 'itunes' && item.sourceId) {
+            const resp = await fetch(`https://itunes.apple.com/lookup?id=${encodeURIComponent(item.sourceId)}&entity=song`);
+            if (resp.ok) {
+              const data = await resp.json();
+              const tracks = (data.results || [])
+                .filter((x) => x.wrapperType === 'track')
+                .map((x, idx) => {
+                  const dur = formatMs(x.trackTimeMillis);
+                  return `${idx + 1}. ${x.trackName}${dur ? ` (${dur})` : ''}`;
+                });
+              if (tracks.length) result.tracklist = tracks.join('\n');
+            }
+          } else if (item.source === 'musicbrainz' && item.sourceId) {
+            const resp = await fetch(`https://musicbrainz.org/ws/2/release/${encodeURIComponent(item.sourceId)}?inc=recordings+labels+media&fmt=json`);
+            if (resp.ok) {
+              const data = await resp.json();
+              const mediaList = Array.isArray(data.media) ? data.media : [];
+              if (mediaList.length) {
+                result.discs = mediaList.length;
+                result.format = mediaList.length > 1 ? `${mediaList.length}×LP` : 'LP';
+              }
+              const lines = [];
+              let counter = 1;
+              mediaList.forEach((m) => {
+                (m.tracks || []).forEach((t) => {
+                  const dur = formatMs(t.length || t.recording?.length);
+                  const num = mediaList.length > 1 && m.position ? `${m.position}.${t.number || counter}` : `${counter}.`;
+                  lines.push(`${num} ${t.title}${dur ? ` (${dur})` : ''}`);
+                  counter++;
+                });
+              });
+              if (lines.length) result.tracklist = lines.join('\n');
+            }
+          } else if (item.source === 'discogs' && item.sourceId) {
+            const token = ($('discogsTokenInput').value || localStorage.getItem(DISCOGS_TOKEN_KEY) || '').trim();
+            const headers = token ? { Authorization: `Discogs token=${token}` } : {};
+            const resp = await fetch(`https://api.discogs.com/releases/${encodeURIComponent(item.sourceId)}`, { headers });
+            if (resp.ok) {
+              const data = await resp.json();
+              const tracks = (data.tracklist || [])
+                .filter((t) => t.type_ !== 'heading')
+                .map((t, idx) => {
+                  const pos = t.position ? `${t.position}.` : `${idx + 1}.`;
+                  const dur = t.duration ? ` (${t.duration})` : '';
+                  return `${pos} ${t.title}${dur}`;
+                });
+              if (tracks.length) result.tracklist = tracks.join('\n');
+              if (Array.isArray(data.formats) && data.formats[0]?.qty) {
+                const qty = Number(data.formats[0].qty) || 1;
+                result.discs = qty;
+                result.format = qty > 1 ? `${qty}×LP` : 'LP';
+              }
+            }
+          }
+        } catch (err) {
+          console.warn('Не удалось загрузить треклист:', err);
+        }
+        return result;
+      }
+
+      async function searchOpenSources(query) {
+        const resBox = $('sourceResults');
+        setImportStatus('Поиск релизов...', true);
+        resBox.innerHTML = '<p class="text-sm text-zinc-400 text-center py-8">Выполняется поиск...</p>';
+        try {
+          let items = [];
+          if (activeSource === 'itunes') {
+            const r = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=album&limit=10`);
+            if (!r.ok) throw new Error('iTunes API недоступен (' + r.status + ')');
+            const data = await r.json();
+            items = (data.results || []).map((x) => ({
+              source: 'itunes',
+              sourceId: x.collectionId,
+              artist: x.artistName || '',
+              title: x.collectionName || '',
+              year: x.releaseDate ? Number(x.releaseDate.slice(0, 4)) : '',
+              genre: x.primaryGenreName || '',
+              country: x.country || '',
+              label: x.copyright ? x.copyright.replace(/^℗?\s*\d{4}\s*/, '').slice(0, 40) : '',
+              catno: '',
+              cover: (x.artworkUrl100 || '').replace('100x100', '600x600'),
+              discs: 1,
+              format: 'LP'
+            }));
+          } else if (activeSource === 'musicbrainz') {
+            const r = await fetch(`https://musicbrainz.org/ws/2/release/?query=${encodeURIComponent(query)}&fmt=json&limit=10`);
+            if (!r.ok) throw new Error('MusicBrainz API недоступен (' + r.status + ')');
+            const data = await r.json();
+            items = (data.releases || []).map((x) => ({
+              source: 'musicbrainz',
+              sourceId: x.id,
+              artist: (x['artist-credit'] || []).map((a) => a.name).join(', '),
+              title: x.title || '',
+              year: x.date ? Number(x.date.slice(0, 4)) : '',
+              genre: '',
+              country: x.country || '',
+              label: x['label-info']?.[0]?.label?.name || '',
+              catno: x['label-info']?.[0]?.['catalog-number'] || '',
+              cover: '',
+              discs: x.media?.length || 1,
+              format: (x.media?.length || 1) > 1 ? `${x.media.length}×LP` : 'LP'
+            }));
+          } else if (activeSource === 'discogs') {
+            const token = ($('discogsTokenInput').value || localStorage.getItem(DISCOGS_TOKEN_KEY) || '').trim();
+            const headers = token ? { Authorization: `Discogs token=${token}` } : {};
+            const r = await fetch(`https://api.discogs.com/database/search?q=${encodeURIComponent(query)}&type=release&format=Vinyl&per_page=10`, { headers });
+            if (!r.ok) throw new Error('Discogs API вернул ошибку ' + r.status);
+            const data = await r.json();
+            items = (data.results || []).map((x) => {
+              const parts = (x.title || '').split(' - ');
+              return {
+                source: 'discogs',
+                sourceId: x.id,
+                artist: parts[0] || '',
+                title: parts.slice(1).join(' - ') || x.title || '',
+                year: x.year || '',
+                genre: x.genre?.[0] || '',
+                country: x.country || '',
+                label: x.label?.[0] || '',
+                catno: x.catno || '',
+                cover: x.cover_image || x.thumb || '',
+                discs: 1,
+                format: 'LP'
+              };
+            });
+          }
+
+          setImportStatus('', false);
+          if (!items.length) {
+            resBox.innerHTML = '<p class="text-sm text-zinc-500 text-center py-8">По вашему запросу ничего не найдено.</p>';
+            return;
+          }
+
+          resBox.innerHTML = items.map((it, i) => `
+            <div class="flex items-center gap-3 p-3 rounded-2xl bg-vinyl-card border border-vinyl-border">
+              <div class="w-14 h-14 rounded-xl overflow-hidden bg-zinc-800 shrink-0 flex items-center justify-center text-xl">
+                ${it.cover ? `<img src="${escapeHtml(it.cover)}" alt="" class="w-full h-full object-cover" />` : '💿'}
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="font-semibold text-sm text-white truncate">${escapeHtml(it.title)}</div>
+                <div class="text-xs text-zinc-400 truncate">${escapeHtml(it.artist)} · ${escapeHtml(it.year || '—')} ${it.country ? '· ' + escapeHtml(it.country) : ''}</div>
+              </div>
+              <div class="flex gap-1.5 shrink-0">
+                <button type="button" data-pick="${i}" data-mode="form" class="px-3 py-1.5 rounded-lg bg-vinyl-surface hover:bg-zinc-800 border border-vinyl-border text-xs text-zinc-200 transition">В форму</button>
+                <button type="button" data-pick="${i}" data-mode="add" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs transition">+ Добавить</button>
+              </div>
+            </div>
+          `).join('');
+
+          resBox.querySelectorAll('[data-pick]').forEach((btn) => {
+            btn.onclick = async () => {
+              const rawItem = items[Number(btn.dataset.pick)];
+              const mode = btn.dataset.mode;
+              resBox.querySelectorAll('[data-pick]').forEach((b) => { b.disabled = true; b.classList.add('opacity-50'); });
+              setImportStatus('Загрузка треклиста...', true);
+
+              const enriched = await fetchTracklistForItem(rawItem);
+
+              setImportStatus('', false);
+              resBox.querySelectorAll('[data-pick]').forEach((b) => { b.disabled = false; b.classList.remove('opacity-50'); });
+              closeModal('importModal');
+
+              const hasTracks = Boolean(enriched.tracklist && enriched.tracklist.trim());
+              if (mode === 'add') {
+                records.unshift({
+                  id: 'rec-' + Date.now(),
+                  artist: enriched.artist,
+                  title: enriched.title,
+                  year: enriched.year,
+                  label: enriched.label,
+                  catno: enriched.catno || '',
+                  country: enriched.country || '',
+                  genre: enriched.genre || '',
+                  format: enriched.format || ((enriched.discs || 1) > 1 ? `${enriched.discs}×LP` : 'LP'),
+                  discs: Number(enriched.discs) || 1,
+                  mediaCond: 'NM',
+                  sleeveCond: 'NM',
+                  price: 0,
+                  color: 'Чёрный',
+                  cover: enriched.cover || '',
+                  tracklist: enriched.tracklist || '',
+                  notes: '',
+                  favorite: false,
+                  createdAt: Date.now()
+                });
+                saveRecords();
+                render();
+                showToast(hasTracks ? 'Пластинка и треклист добавлены' : 'Пластинка добавлена (источник не вернул треклист)', hasTracks ? '✓' : '!');
+              } else {
+                openForm(enriched);
+                showToast(hasTracks ? 'Форма заполнена вместе с треклистом' : 'Источник не отдал треклист — можно ввести вручную', hasTracks ? '✓' : '!');
+              }
+            };
+          });
+        } catch (err) {
+          setImportStatus('', false);
+          resBox.innerHTML = `<p class="text-sm text-rose-400 text-center py-8">Ошибка запроса: ${escapeHtml(err.message)}</p>`;
+        }
+      }
+
+      function downloadFile(content, filename, type) {
+        const blob = new Blob([content], { type });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+
+      function bindEvents() {
+        document.querySelectorAll('[data-close]').forEach((btn) => {
+          btn.onclick = () => closeModal(btn.dataset.close);
+        });
+
+        ['formModal', 'detailModal', 'pinModal', 'confirmModal', 'importModal'].forEach((id) => {
+          $(id).addEventListener('click', (e) => {
+            if (e.target.id === id) closeModal(id);
+          });
+        });
+
+        $('dataMenuBtn').onclick = (e) => {
+          e.stopPropagation();
+          $('dataMenu').classList.toggle('hidden');
+        };
+        document.addEventListener('click', () => {
+          $('dataMenu').classList.add('hidden');
+        });
+
+        $('openImportSourcesBtn').onclick = () => {
+          $('dataMenu').classList.add('hidden');
+          openModal('importModal');
+        };
+        $('formSearchOnlineBtn').onclick = () => {
+          closeModal('formModal');
+          openModal('importModal');
+        };
+
+        $('addBtn').onclick = () => openForm();
+
+        $('authBtn').onclick = () => {
+          if (isOwner) {
+            isOwner = false;
+            updateAuthUI();
+            showToast('Вы вышли из режима владельца');
+          } else {
+            pinMode = 'login';
+            $('pinTitle').textContent = 'Вход для владельца';
+            $('pinDesc').innerHTML = 'Введите PIN-код для режима редактирования (по умолчанию: <span class="text-amber-400 font-mono">1234</span>).';
+            $('pinInput').value = '';
+            $('pinError').classList.add('hidden');
+            openModal('pinModal');
+            setTimeout(() => $('pinInput').focus(), 50);
+          }
+        };
+
+        $('changePinBtn').onclick = () => {
+          $('dataMenu').classList.add('hidden');
+          pinMode = 'change';
+          $('pinTitle').textContent = 'Смена PIN-кода';
+          $('pinDesc').textContent = 'Введите новый PIN-код владельца (минимум 4 цифры).';
+          $('pinInput').value = '';
+          $('pinError').classList.add('hidden');
+          openModal('pinModal');
+          setTimeout(() => $('pinInput').focus(), 50);
+        };
+
+        $('pinInput').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            $('pinSubmitBtn').click();
+          }
+        });
+
+        $('pinSubmitBtn').onclick = () => {
+          const val = $('pinInput').value.trim();
+          let savedPin = '1234';
+          try {
+            savedPin = localStorage.getItem(PIN_KEY) || '1234';
+          } catch (e) {}
+          if (pinMode === 'login') {
+            if (val === savedPin) {
+              isOwner = true;
+              updateAuthUI();
+              closeModal('pinModal');
+              showToast('Режим редактирования активирован');
+            } else {
+              $('pinError').textContent = 'Неверный PIN-код';
+              $('pinError').classList.remove('hidden');
+            }
+          } else {
+            if (val.length < 4) {
+              $('pinError').textContent = 'Минимум 4 символа';
+              $('pinError').classList.remove('hidden');
+              return;
+            }
+            try {
+              localStorage.setItem(PIN_KEY, val);
+            } catch (e) {}
+            closeModal('pinModal');
+            showToast('PIN-код владельца обновлён');
+          }
+        };
+
+        $('searchInput').oninput = render;
+        $('genreFilter').onchange = render;
+        $('sortSelect').onchange = render;
+        $('statFavCard').onclick = () => {
+          onlyFav = !onlyFav;
+          render();
+        };
+
+        $('viewGridBtn').onclick = () => {
+          viewMode = 'grid';
+          $('viewGridBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500 text-zinc-950 transition';
+          $('viewTableBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition';
+          render();
+        };
+        $('viewTableBtn').onclick = () => {
+          viewMode = 'table';
+          $('viewTableBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500 text-zinc-950 transition';
+          $('viewGridBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition';
+          render();
+        };
+
+        $('gridView').addEventListener('click', (e) => {
+          const card = e.target.closest('[data-open]');
+          if (card) openDetail(card.dataset.open);
+        });
+        document.querySelectorAll('#fRatingStars [data-star]').forEach((btn) => {
+          btn.onclick = () => setFormRating(Number(btn.dataset.star));
+        });
+        $('fRatingClearBtn').onclick = () => setFormRating(0);
+
+        $('fColor').oninput = () => {
+          $('fColorPreview').setAttribute('style', getVinylStyle($('fColor').value));
+        };
+
+        const COLOR_OPTIONS = [
+          'Чёрный', 'Красный', 'Синий', 'Прозрачный', 'Белый', 'Золотой',
+          'Зелёный', 'Жёлтый', 'Оранжевый', 'Фиолетовый', 'Розовый', 'Мраморный / Splatter'
+        ];
+        const colorMenu = $('fColorMenu');
+        colorMenu.innerHTML = COLOR_OPTIONS.map((c) => `
+          <button type="button" data-color-opt="${escapeHtml(c)}" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-vinyl-card text-left text-sm text-zinc-200 transition">
+            <span class="w-5 h-5 rounded-full shrink-0 border border-white/15" style="${getVinylStyle(c)}"></span>
+            <span>${escapeHtml(c)}</span>
+          </button>
+        `).join('');
+
+        const toggleColorMenu = (show) => {
+          colorMenu.classList.toggle('hidden', show === undefined ? !colorMenu.classList.contains('hidden') : !show);
+        };
+        $('fColorToggleBtn').onclick = (e) => {
+          e.stopPropagation();
+          toggleColorMenu();
+        };
+        $('fColor').onfocus = () => toggleColorMenu(true);
+        $('fColor').onclick = (e) => {
+          e.stopPropagation();
+          toggleColorMenu(true);
+        };
+        colorMenu.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-color-opt]');
+          if (!btn) return;
+          const val = btn.dataset.colorOpt;
+          $('fColor').value = val;
+          $('fColorPreview').setAttribute('style', getVinylStyle(val));
+          toggleColorMenu(false);
+        });
+        document.addEventListener('click', (e) => {
+          if (!e.target.closest('#fColorMenu') && e.target !== $('fColor') && !e.target.closest('#fColorToggleBtn')) {
+            toggleColorMenu(false);
+          }
+        });
+
+        document.querySelectorAll('.src-tab').forEach((tab) => {
+          tab.onclick = () => {
+            activeSource = tab.dataset.source;
+            document.querySelectorAll('.src-tab').forEach((t) => {
+              t.className = 'src-tab px-4 py-2 rounded-xl text-xs font-semibold bg-vinyl-card text-zinc-300 hover:text-white transition';
+            });
+            tab.className = 'src-tab px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-zinc-950 transition';
+            $('discogsTokenBox').classList.toggle('hidden', activeSource !== 'discogs');
+            $('sourceResults').innerHTML = '<p class="text-sm text-zinc-500 text-center py-8">Введите запрос для поиска релиза.</p>';
+          };
+        });
+        try {
+          $('discogsTokenInput').value = localStorage.getItem(DISCOGS_TOKEN_KEY) || '';
+        } catch (e) {}
+        $('discogsTokenInput').onchange = () => {
+          try {
+            localStorage.setItem(DISCOGS_TOKEN_KEY, $('discogsTokenInput').value.trim());
+          } catch (e) {}
+        };
+        $('sourceSearchForm').onsubmit = (e) => {
+          e.preventDefault();
+          const q = $('sourceSearchInput').value.trim();
+          if (q) searchOpenSources(q);
+        };
+
+        $('recordForm').onsubmit = (e) => {
+          e.preventDefault();
+          const id = $('fId').value;
+          const payload = {
+            id: id || ('rec-' + Date.now()),
+            artist: $('fArtist').value.trim(),
+            title: $('fTitle').value.trim(),
+            year: $('fYear').value ? Number($('fYear').value) : '',
+            genre: parseGenres($('fGenre').value).join(', '),
+            country: $('fCountry').value.trim(),
+            label: $('fLabel').value.trim(),
+            catno: $('fCatno').value.trim(),
+            format: $('fFormat').value,
+            discs: Math.max(1, Number($('fDiscs').value) || 1),
+            mediaCond: $('fMediaCond').value,
+            sleeveCond: $('fSleeveCond').value,
+            price: $('fPrice').value ? Number($('fPrice').value) : 0,
+            color: $('fColor').value.trim() || 'Чёрный',
+            cover: $('fCover').value.trim(),
+            tracklist: $('fTracklist').value.trim(),
+            notes: $('fNotes').value.trim(),
+            favorite: $('fFavorite').checked,
+            rating: Number($('fRating').value) || 0,
+            createdAt: id ? (records.find((r) => r.id === id)?.createdAt || Date.now()) : Date.now()
+          };
+          if (id) {
+            const idx = records.findIndex((r) => r.id === id);
+            if (idx !== -1) records[idx] = payload;
+            showToast('Изменения сохранены');
+          } else {
+            records.unshift(payload);
+            showToast('Пластинка добавлена');
+          }
+          saveRecords();
+          closeModal('formModal');
+          render();
+        };
+
+        $('confirmDeleteBtn').onclick = () => {
+          if (!pendingDeleteId) return;
+          records = records.filter((r) => r.id !== pendingDeleteId);
+          pendingDeleteId = null;
+          saveRecords();
+          closeModal('confirmModal');
+          closeModal('detailModal');
+          render();
+          showToast('Пластинка удалена');
+        };
+      }
+
+      loadRecords();
+      updateAuthUI();
+      bindEvents();
+      render();
+    })();
+  </script>
+</body>
+</html>
