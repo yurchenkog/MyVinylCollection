@@ -30,6 +30,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; }
+    button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
+    .hidden { display: none !important; }
     body {
       background-color: #0b0b0f;
       color: #f4f4f5;
@@ -128,7 +130,8 @@
               <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
             </label>
             <div class="owner-only hidden my-1 border-t border-vinyl-border"></div>
-            <button id="changePinBtn" type="button" class="owner-only hidden w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-zinc-300 transition">🔑 Сменить PIN владельца</button>
+            <button id="exportLegacyBtn" type="button" class="hidden w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-zinc-200 transition">⬇ Резервная копия старого каталога</button>
+            <button id="seedCloudBtn" type="button" class="owner-only hidden w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-emerald-300 transition">☁ Перенести старый локальный каталог</button>
           </div>
         </div>
 
@@ -137,13 +140,23 @@
         </button>
 
         <button id="authBtn" type="button" class="px-3.5 py-2 rounded-xl bg-vinyl-card hover:bg-zinc-800 border border-vinyl-border text-xs sm:text-sm font-medium text-zinc-100 transition">
-          Вход для владельца
+          Вход редактора
         </button>
       </div>
     </div>
   </header>
 
   <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <section class="rounded-2xl bg-vinyl-surface border border-vinyl-border p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3" aria-label="Синхронизация каталога">
+      <div class="flex items-start gap-3 min-w-0">
+        <span id="syncDot" class="mt-1.5 w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0" aria-hidden="true"></span>
+        <div>
+          <p id="syncStatus" role="status" aria-live="polite" class="text-sm font-semibold text-zinc-100">Подключение к общему каталогу…</p>
+          <p id="syncDescription" class="mt-0.5 text-xs text-zinc-400">Ожидание данных Firebase.</p>
+        </div>
+      </div>
+      <button id="retrySyncBtn" type="button" class="hidden px-3 py-2 rounded-xl bg-vinyl-card border border-vinyl-border text-xs text-zinc-200 hover:text-white">Повторить подключение</button>
+    </section>
     <!-- Статистика -->
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
       <div class="rounded-2xl bg-vinyl-surface border border-vinyl-border p-4">
@@ -280,21 +293,6 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Год</label>
-            <input id="fYear" type="number" min="1900" max="2035" placeholder="1973" class="w-full px-3.5 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" />
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Жанр</label>
-            <input id="fGenre" type="text" placeholder="Progressive Rock" class="w-full px-3.5 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" />
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Страна</label>
-            <input id="fCountry" type="text" placeholder="UK" class="w-full px-3.5 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" />
-          </div>
-        </div>
-
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label class="block text-xs font-medium text-zinc-400 mb-1.5">Лейбл</label>
@@ -393,17 +391,26 @@
     <div id="detailContent" class="w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-3xl bg-vinyl-surface border border-vinyl-border shadow-2xl p-6 relative"></div>
   </div>
 
-  <!-- Модальное окно: Вход владельца / смена PIN -->
-  <div id="pinModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <!-- Вход редактора через Firebase Authentication -->
+  <div id="authModal" class="hidden fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="authTitle">
     <div class="w-full max-w-sm rounded-3xl bg-vinyl-surface border border-vinyl-border shadow-2xl p-6 space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 id="pinTitle" class="text-lg font-bold text-white">Вход для владельца</h3>
-        <button type="button" data-close="pinModal" class="w-8 h-8 rounded-full hover:bg-vinyl-card text-zinc-400 hover:text-white flex items-center justify-center">✕</button>
+      <div class="flex items-center justify-between gap-3">
+        <h2 id="authTitle" class="text-xl font-bold text-white">Вход редактора</h2>
+        <button id="authCloseBtn" type="button" data-close="authModal" aria-label="Закрыть" class="w-9 h-9 rounded-xl bg-vinyl-card hover:bg-zinc-800 text-zinc-300 transition">✕</button>
       </div>
-      <p id="pinDesc" class="text-xs text-zinc-400">Введите PIN-код для режима редактирования (по умолчанию: <span class="text-amber-400 font-mono">1234</span>).</p>
-      <input id="pinInput" type="password" inputmode="numeric" placeholder="••••" class="w-full px-4 py-3 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-center text-lg tracking-[0.4em] text-white" />
-      <p id="pinError" class="hidden text-xs text-rose-400">Неверный PIN-код</p>
-      <button id="pinSubmitBtn" type="button" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-sm transition">Подтвердить</button>
+      <p class="text-sm text-zinc-400">Введите почту и пароль учётной записи, созданной в Firebase. Гости могут просматривать каталог без входа.</p>
+      <form id="authForm" class="space-y-4">
+        <div>
+          <label for="authEmail" class="block text-xs font-medium text-zinc-400 mb-1.5">Электронная почта</label>
+          <input id="authEmail" type="email" name="email" autocomplete="username" required placeholder="name@example.com" class="w-full px-3.5 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" />
+        </div>
+        <div>
+          <label for="authPassword" class="block text-xs font-medium text-zinc-400 mb-1.5">Пароль</label>
+          <input id="authPassword" type="password" name="password" autocomplete="current-password" required class="w-full px-3.5 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" />
+        </div>
+        <p id="authError" class="hidden text-sm text-rose-400 break-words" role="alert"></p>
+        <button id="authSubmit" type="submit" class="w-full px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-sm transition">Войти</button>
+      </form>
     </div>
   </div>
 
@@ -455,220 +462,49 @@
   <script>
     (function () {
       const STORAGE_KEY = 'vinylvault_records_v4';
-      const PIN_KEY = 'vinylvault_owner_pin_v4';
+      const CLOUD_CACHE_KEY = 'vinylvault_cloud_confirmed_v5';
       const DISCOGS_TOKEN_KEY = 'vinylvault_discogs_token_v4';
 
-      const DEMO_RECORDS = [
-        {
-          id: 'demo-1',
-          artist: 'Pink Floyd',
-          title: 'The Dark Side of the Moon',
-          year: 1973,
-          label: 'Harvest',
-          catno: 'SHVL 804',
-          country: 'UK',
-          genre: 'Progressive Rock, Psychedelic Rock',
-          rating: 5,
-          format: 'LP',
-          discs: 1,
-          mediaCond: 'VG+',
-          sleeveCond: 'VG+',
-          price: 4900,
-          color: 'Чёрный',
-          cover: '',
-          favorite: true,
-          notes: 'Классический гейтфолд, тёплый аналоговый звук.',
-          tracklist: [
-            'A1. Speak to Me (1:08)',
-            'A2. Breathe (2:48)',
-            'A3. On the Run (3:35)',
-            'A4. Time (7:05)',
-            'A5. The Great Gig in the Sky (4:44)',
-            'B1. Money (6:23)',
-            'B2. Us and Them (7:49)',
-            'B3. Any Colour You Like (3:26)',
-            'B4. Brain Damage (3:46)',
-            'B5. Eclipse (2:01)'
-          ].join('\n'),
-          createdAt: 1700000006
-        },
-        {
-          id: 'demo-2',
-          artist: 'Кино',
-          title: 'Группа крови',
-          year: 1988,
-          label: 'Maschina Records',
-          catno: 'MASHLP-018',
-          country: 'Россия',
-          genre: 'Post-Punk, Rock',
-          rating: 5,
-          format: 'LP',
-          discs: 1,
-          mediaCond: 'NM',
-          sleeveCond: 'NM',
-          price: 3500,
-          color: 'Красный',
-          cover: '',
-          favorite: true,
-          notes: 'Лимитированное переиздание на красном виниле.',
-          tracklist: [
-            'A1. Группа крови (4:45)',
-            'A2. Закрой за мной дверь, я ухожу (4:17)',
-            'A3. Война (4:04)',
-            'A4. Спокойная ночь (6:07)',
-            'A5. Мама, мы все сошли с ума (4:06)',
-            'B1. Бошетунмай (4:08)',
-            'B2. В наших глазах (3:34)',
-            'B3. Попробуй спеть вместе со мной (4:35)',
-            'B4. Прохожий (3:39)',
-            'B5. Дальше действовать будем мы (3:56)',
-            'B6. Легенда (4:10)'
-          ].join('\n'),
-          createdAt: 1700000005
-        },
-        {
-          id: 'demo-3',
-          artist: 'Miles Davis',
-          title: 'Kind of Blue',
-          year: 1959,
-          label: 'Columbia',
-          catno: 'CS 8163',
-          country: 'USA',
-          genre: 'Jazz, Modal Jazz',
-          rating: 5,
-          format: 'LP',
-          discs: 1,
-          mediaCond: 'NM',
-          sleeveCond: 'VG+',
-          price: 4200,
-          color: 'Синий',
-          cover: '',
-          favorite: true,
-          notes: 'Переиздание на синем полупрозрачном виниле.',
-          tracklist: [
-            'A1. So What (9:22)',
-            'A2. Freddie Freeloader (9:46)',
-            'A3. Blue in Green (5:37)',
-            'B1. All Blues (11:33)',
-            'B2. Flamenco Sketches (9:26)'
-          ].join('\n'),
-          createdAt: 1700000004
-        },
-        {
-          id: 'demo-4',
-          artist: 'Daft Punk',
-          title: 'Random Access Memories',
-          year: 2013,
-          label: 'Columbia',
-          catno: '88883716861',
-          country: 'EU',
-          genre: 'Electronic, Disco',
-          rating: 4,
-          format: '2×LP',
-          discs: 2,
-          mediaCond: 'NM',
-          sleeveCond: 'NM',
-          price: 5500,
-          color: 'Золотой',
-          cover: '',
-          favorite: false,
-          notes: 'Двойной 180-граммовый винил с буклетом.',
-          tracklist: [
-            'A1. Give Life Back to Music (4:34)',
-            'A2. The Game of Love (5:21)',
-            'A3. Giorgio by Moroder (9:04)',
-            'B1. Within (3:48)',
-            'B2. Instant Crush (5:37)',
-            'B3. Lose Yourself to Dance (5:53)',
-            'C1. Touch (8:18)',
-            'C2. Get Lucky (6:07)',
-            'C3. Beyond (4:50)',
-            'D1. Motherboard (5:41)',
-            'D2. Fragments of Time (4:39)',
-            'D3. Doin\' It Right (4:11)',
-            'D4. Contact (6:21)'
-          ].join('\n'),
-          createdAt: 1700000003
-        },
-        {
-          id: 'demo-5',
-          artist: 'Nirvana',
-          title: 'Nevermind',
-          year: 1991,
-          label: 'DGC',
-          catno: 'DGC-24425',
-          country: 'USA',
-          genre: 'Grunge, Rock',
-          rating: 4,
-          format: 'LP',
-          discs: 1,
-          mediaCond: 'VG+',
-          sleeveCond: 'VG',
-          price: 3200,
-          color: 'Прозрачный',
-          cover: '',
-          favorite: false,
-          notes: 'Хорошее состояние, лёгкий песок на вступлении.',
-          tracklist: [
-            'A1. Smells Like Teen Spirit (5:01)',
-            'A2. In Bloom (4:14)',
-            'A3. Come as You Are (3:39)',
-            'A4. Breed (3:03)',
-            'A5. Lithium (4:17)',
-            'A6. Polly (2:57)',
-            'B1. Territorial Pissings (2:22)',
-            'B2. Drain You (3:43)',
-            'B3. Lounge Act (2:36)',
-            'B4. Stay Away (3:32)',
-            'B5. On a Plain (3:16)',
-            'B6. Something in the Way (3:52)'
-          ].join('\n'),
-          createdAt: 1700000002
-        },
-        {
-          id: 'demo-6',
-          artist: 'Queen',
-          title: 'A Night at the Opera',
-          year: 1975,
-          label: 'EMI',
-          catno: 'EMTC 103',
-          country: 'UK',
-          genre: 'Rock, Classic Rock',
-          rating: 5,
-          format: 'LP',
-          discs: 1,
-          mediaCond: 'NM',
-          sleeveCond: 'NM',
-          price: 2800,
-          color: 'Белый',
-          cover: '',
-          favorite: false,
-          notes: 'Тиснёный белый конверт.',
-          tracklist: [
-            'A1. Death on Two Legs (3:43)',
-            'A2. Lazing on a Sunday Afternoon (1:07)',
-            'A3. I\'m in Love with My Car (3:05)',
-            'A4. You\'re My Best Friend (2:52)',
-            'A5. \'39 (3:31)',
-            'A6. Sweet Lady (4:03)',
-            'A7. Seaside Rendezvous (2:15)',
-            'B1. The Prophet\'s Song (8:21)',
-            'B2. Love of My Life (3:39)',
-            'B3. Good Company (3:23)',
-            'B4. Bohemian Rhapsody (5:55)',
-            'B5. God Save the Queen (1:11)'
-          ].join('\n'),
-          createdAt: 1700000001
-        }
-      ];
+      // Существующий проект Firebase: общая база и Email/Password для редакторов.
+      const FIREBASE_CONFIG = {
+        apiKey: 'AIzaSyCv75vDiFNHBcHc3hPxRyFBuIQawCWYskw',
+        authDomain: 'myvinylcollection-68e03.firebaseapp.com',
+        projectId: 'myvinylcollection-68e03',
+        storageBucket: 'myvinylcollection-68e03.firebasestorage.app',
+        messagingSenderId: '956082873402',
+        appId: '1:956082873402:web:065a7ee78f8b87aa534103'
+      };
+      // Только три UID, указанные в опубликованных правилах Firestore.
+      const EDITOR_UIDS = new Set([
+        'pexXRz1UglUMrDWjpE09InNzcOW2',
+        'npsOx8UhvANv58KVsqQ5dBBkWxC3',
+        'UrIwDul1Y6R3W9TwuTVyPAroulk1'
+      ]);
+      const CLOUD_COLLECTION = 'vinylvault_records';
 
       let records = [];
       let isOwner = false;
       let viewMode = 'grid';
       let onlyFav = false;
       let pendingDeleteId = null;
-      let pinMode = 'login';
       let activeSource = 'itunes';
+      let cloudDb = null;
+      let cloudAuth = null;
+      let cloudUser = null;
+      let cloudEnabled = false;
+      let unsubscribeCloud = null;
+      let unsubscribeAuth = null;
+      let firebaseModules = null;
+      let initializingCloud = false;
+      let cloudState = 'connecting';
+      let cloudError = '';
+      let lastSync = null;
+      let isWriting = false;
+      let authBusy = false;
+      let detailId = null;
+      let legacyRecords = [];
+      let sourceLabel = '';
+      const MAX_IMPORT_RECORDS = 450;
 
       const $ = (id) => document.getElementById(id);
 
@@ -790,37 +626,280 @@
         </div>`;
       }
 
-      function loadRecords() {
+      function readLocal(key) {
         try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed)) {
-              records = parsed;
-              return;
-            }
-          }
-        } catch (e) {}
-        records = DEMO_RECORDS.slice();
-        saveRecords();
+          const value = JSON.parse(localStorage.getItem(key) || 'null');
+          return Array.isArray(value) ? value : null;
+        } catch (_) { return null; }
       }
 
-      function saveRecords() {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-        } catch (e) {
-          showToast('Ошибка сохранения в localStorage', '!');
-        }
+      function makeId() {
+        return 'rec-' + (globalThis.crypto?.randomUUID?.() || (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)));
+      }
+
+      function normalizeRecord(raw, forcedId) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('В JSON найдена неверная запись');
+        const id = String(forcedId ?? raw.id ?? makeId());
+        if (!id || id === '.' || id === '..' || id.includes('/') || /^__.*__$/.test(id) || new TextEncoder().encode(id).length > 500) throw new Error('Некорректный ID пластинки');
+        const str = (key) => String(raw[key] ?? '').trim();
+        const num = (key, fallback = 0) => {
+          const value = Number(raw[key]);
+          return Number.isFinite(value) ? value : fallback;
+        };
+        const rec = {
+          id, artist: str('artist'), title: str('title'),
+          year: raw.year ? num('year') : '', genre: parseGenres(raw.genre).join(', '),
+          country: str('country'), label: str('label'), catno: str('catno'),
+          format: str('format') || 'LP', discs: Math.max(1, Math.floor(num('discs', 1))),
+          mediaCond: str('mediaCond'), sleeveCond: str('sleeveCond'),
+          price: Math.max(0, num('price')), color: str('color') || 'Чёрный',
+          cover: str('cover'), tracklist: parseTracklistLines(raw.tracklist).join('\n'),
+          notes: str('notes'), favorite: raw.favorite === true,
+          rating: Math.max(0, Math.min(5, num('rating'))),
+          createdAt: num('createdAt', 0)
+        };
+        if (rec.cover && !/^https?:\/\//i.test(rec.cover) && !/^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(rec.cover)) rec.cover = '';
+        return rec;
+      }
+
+      function validateImport(raw) {
+        if (!Array.isArray(raw) || !raw.length) throw new Error('Выберите непустой массив записей JSON');
+        if (raw.length > MAX_IMPORT_RECORDS) throw new Error('За один импорт можно добавить до ' + MAX_IMPORT_RECORDS + ' записей. Разделите файл на части.');
+        const ids = new Set();
+        let totalBytes = 0;
+        return raw.map((item) => {
+          const rec = normalizeRecord(item);
+          if (!rec.artist || !rec.title) throw new Error('У каждой записи должны быть исполнитель и альбом');
+          if (ids.has(rec.id)) throw new Error('Повторяющийся ID: ' + rec.id);
+          ids.add(rec.id);
+          const bytes = new TextEncoder().encode(JSON.stringify(rec)).length;
+          if (bytes > 750 * 1024) throw new Error('Запись слишком большая. Используйте URL обложки вместо встроенного изображения.');
+          totalBytes += bytes;
+          if (totalBytes > 7 * 1024 * 1024) throw new Error('Импорт слишком большой. Разделите JSON на несколько файлов.');
+          return rec;
+        });
+      }
+
+      function loadRecords() {
+        // Старую базу никогда не затираем снимком из облака: её можно перенести или скачать.
+        legacyRecords = readLocal(STORAGE_KEY) || [];
+        const cached = readLocal(CLOUD_CACHE_KEY);
+        const initial = cached || legacyRecords;
+        records = initial.flatMap((item) => {
+          try { return [normalizeRecord(item)]; } catch (_) { return []; }
+        });
+        sourceLabel = cached ? 'Последняя сохранённая копия облака' :
+          (legacyRecords.length ? 'Старый локальный каталог' : 'Общая база ещё не загружена');
+      }
+
+      function cacheConfirmedRecords() {
+        try { localStorage.setItem(CLOUD_CACHE_KEY, JSON.stringify(records)); }
+        catch (_) { /* Облачная запись уже подтверждена; локальный кэш необязателен. */ }
+      }
+
+      function canWrite() {
+        return cloudEnabled && cloudState === 'live' && isOwner && cloudUser && firebaseModules && !authBusy;
       }
 
       function updateAuthUI() {
-        document.querySelectorAll('.owner-only').forEach((el) => {
-          el.classList.toggle('hidden', !isOwner);
+        document.querySelectorAll('.owner-only').forEach((el) => el.classList.toggle('hidden', !isOwner));
+        $('authBtn').textContent = cloudUser ? 'Выйти' : 'Вход редактора';
+        $('authBtn').disabled = !firebaseModules || isWriting || authBusy;
+        $('authSubmit').disabled = authBusy || !firebaseModules;
+        $('authSubmit').textContent = authBusy ? 'Входим…' : 'Войти';
+        $('authCloseBtn').disabled = authBusy;
+        $('authEmail').disabled = authBusy;
+        $('authPassword').disabled = authBusy;
+        $('modeSubtitle').textContent = isOwner ? 'Режим редактирования · ' + (cloudUser?.email || 'Редактор') : 'Режим просмотра · Гость';
+        $('exportLegacyBtn').classList.toggle('hidden', !legacyRecords.length);
+        $('seedCloudBtn').classList.toggle('hidden', !legacyRecords.length || !isOwner);
+        const disabled = !canWrite() || isWriting;
+        for (const id of ['addBtn', 'seedCloudBtn', 'importJsonInput', 'openImportSourcesBtn', 'confirmDeleteBtn', 'detailEditBtn', 'detailDeleteBtn']) {
+          if ($(id)) $(id).disabled = disabled;
+        }
+        const submit = $('recordForm').querySelector('[type="submit"]');
+        if (submit) {
+          submit.disabled = disabled;
+          submit.textContent = isWriting ? 'Синхронизация…' : 'Сохранить';
+        }
+        const live = cloudState === 'live';
+        const bad = cloudState === 'error';
+        $('syncDot').className = 'mt-1.5 w-2.5 h-2.5 rounded-full shrink-0 ' +
+          (live ? 'bg-emerald-400' : bad ? 'bg-rose-400' : 'bg-amber-400');
+        $('syncStatus').textContent = isWriting ? (live ? 'Отправляем изменения в общую базу…' : 'Изменения ожидают восстановления связи…') :
+          live ? 'Общий каталог · онлайн' :
+          bad ? 'Не удалось подключиться к общей базе' :
+          cloudState === 'offline' ? 'Нет связи с общей базой' : 'Подключение к общему каталогу…';
+        $('syncDescription').textContent = live
+          ? 'Изменения видны всем пользователям автоматически.' + (lastSync ? ' Обновлено: ' + lastSync.toLocaleTimeString('ru-RU') : '')
+          : (sourceLabel ? sourceLabel + '. ' : '') + (cloudError || 'Ожидание сервера. Редактирование недоступно.');
+        $('retrySyncBtn').classList.toggle('hidden', live || initializingCloud || isWriting);
+      }
+
+      function isOwnerUser(user) {
+        return Boolean(user?.uid && EDITOR_UIDS.has(user.uid));
+      }
+
+      function readableCloudError(err) {
+        const code = String(err?.code || '');
+        if (['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email'].includes(code)) return 'Неверная электронная почта или пароль.';
+        if (code === 'auth/user-disabled') return 'Эта учётная запись отключена.';
+        if (code === 'auth/too-many-requests') return 'Слишком много попыток. Попробуйте позже.';
+        if (code === 'auth/operation-not-allowed') return 'В Firebase не включён вход Email/Password.';
+        if (code.includes('permission-denied')) return 'Нет прав доступа Firestore. Проверьте правила базы.';
+        if (code.includes('unauthenticated')) return 'Необходим повторный вход редактора.';
+        if (code.includes('unauthorized-domain')) return 'Добавьте домен сайта в разрешённые домены Firebase Authentication.';
+        if (code.includes('operation-not-supported')) return 'Откройте каталог через HTTPS, а не как локальный HTML-файл.';
+        if (code.includes('unavailable') || code.includes('network')) return 'Проверьте интернет и доступ к Firebase.';
+        return err?.message || 'Неизвестная ошибка Firebase.';
+      }
+
+      function requireWriteAccess() {
+        if (isWriting) { showToast('Дождитесь окончания синхронизации', '!'); return false; }
+        if (!isOwner) { showToast('Войдите как редактор по электронной почте и паролю', '!'); return false; }
+        if (!canWrite()) { showToast('Нет подтверждённого соединения с общей базой', '!'); return false; }
+        return true;
+      }
+
+      function applyConfirmedSnapshot(snap) {
+        const next = [];
+        snap.forEach((docSnap) => {
+          try { next.push(normalizeRecord(docSnap.data(), docSnap.id)); }
+          catch (err) { console.warn('Некорректная запись:', docSnap.id, err); }
         });
-        $('authBtn').textContent = isOwner ? 'Выйти' : 'Вход для владельца';
-        $('modeSubtitle').textContent = isOwner
-          ? 'Режим редактирования · Владелец'
-          : 'Режим просмотра · Гость';
+        const oldDetail = detailId && records.find((r) => r.id === detailId);
+        records = next;
+        cacheConfirmedRecords();
+        sourceLabel = 'Последняя сохранённая копия облака';
+        lastSync = new Date();
+        render();
+        if (detailId && !$('detailModal').classList.contains('hidden')) {
+          const fresh = records.find((r) => r.id === detailId);
+          if (!fresh) {
+            closeModal('detailModal');
+            closeModal('confirmModal');
+            pendingDeleteId = null;
+            showToast('Эта пластинка удалена из общего каталога', '!');
+          } else if (JSON.stringify(oldDetail) !== JSON.stringify(fresh)) {
+            openDetail(fresh.id);
+          }
+        }
+      }
+
+      function startCloudListener() {
+        if (!firebaseModules) return;
+        unsubscribeCloud?.();
+        cloudState = 'connecting';
+        cloudError = '';
+        updateAuthUI();
+        const { fsMod, colRef } = firebaseModules;
+        unsubscribeCloud = fsMod.onSnapshot(colRef, { includeMetadataChanges: true }, (snap) => {
+          if (snap.metadata.fromCache) {
+            cloudState = 'offline';
+            cloudError = '';
+          } else {
+            cloudState = 'live';
+            cloudError = '';
+            // Не выдаём неподтверждённую локальную запись за изменение на сервере.
+            if (!snap.metadata.hasPendingWrites) applyConfirmedSnapshot(snap);
+          }
+          updateAuthUI();
+        }, (err) => {
+          console.warn('Firestore listener:', err);
+          cloudState = 'error';
+          cloudError = readableCloudError(err);
+          updateAuthUI();
+        });
+      }
+
+      async function initFirebase() {
+        if (initializingCloud) return;
+        if (firebaseModules) { startCloudListener(); return; }
+        initializingCloud = true;
+        cloudState = 'connecting';
+        cloudError = '';
+        updateAuthUI();
+        try {
+          const [{ initializeApp, getApps }, authMod, fsMod] = await Promise.all([
+            import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
+            import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
+            import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js')
+          ]);
+          const app = getApps().length ? getApps()[0] : initializeApp(FIREBASE_CONFIG);
+          cloudAuth = authMod.getAuth(app);
+          cloudDb = fsMod.getFirestore(app);
+          const colRef = fsMod.collection(cloudDb, CLOUD_COLLECTION);
+          firebaseModules = { authMod, fsMod, colRef };
+          cloudEnabled = true;
+          unsubscribeAuth = authMod.onAuthStateChanged(cloudAuth, (user) => {
+            cloudUser = user || null;
+            isOwner = isOwnerUser(user);
+            updateAuthUI();
+            // При изменении авторизации заново открываем ранее отклонённую подписку.
+            if (cloudState === 'error') startCloudListener();
+          });
+          startCloudListener();
+        } catch (err) {
+          console.warn('Firebase init:', err);
+          cloudEnabled = false;
+          cloudState = 'error';
+          cloudError = readableCloudError(err);
+        } finally {
+          initializingCloud = false;
+          updateAuthUI();
+        }
+      }
+
+      async function runCloudWrite(action, successMessage) {
+        if (!requireWriteAccess()) return false;
+        isWriting = true;
+        updateAuthUI();
+        try {
+          await action();
+          // Firebase разрешает промис записи лишь после подтверждения сервером.
+          showToast(successMessage);
+          return true;
+        } catch (err) {
+          console.warn('Firestore write:', err);
+          showToast('Не удалось синхронизировать: ' + readableCloudError(err), '!');
+          return false;
+        } finally {
+          isWriting = false;
+          updateAuthUI();
+        }
+      }
+
+      async function upsertCloudRecord(rec, isEditing) {
+        const { fsMod, colRef } = firebaseModules;
+        const ref = fsMod.doc(colRef, rec.id);
+        // updateDoc не восстанавливает запись, удалённую другим владельцем во время редактирования.
+        if (isEditing) await fsMod.updateDoc(ref, rec);
+        else await fsMod.setDoc(ref, rec);
+      }
+
+      async function deleteCloudRecord(id) {
+        const { fsMod, colRef } = firebaseModules;
+        await fsMod.deleteDoc(fsMod.doc(colRef, String(id)));
+      }
+
+      async function importCloudRecords(items) {
+        const { fsMod, colRef } = firebaseModules;
+        const batch = fsMod.writeBatch(cloudDb);
+        items.forEach((rec) => batch.set(fsMod.doc(colRef, rec.id), rec));
+        await batch.commit();
+      }
+
+      async function migrateLegacyRecords() {
+        const { fsMod, colRef } = firebaseModules;
+        const items = validateImport(legacyRecords);
+        // Существующие облачные записи не перезаписываем. Все чтения идут до записей.
+        await fsMod.runTransaction(cloudDb, async (tx) => {
+          const refs = items.map((rec) => fsMod.doc(colRef, rec.id));
+          const docs = await Promise.all(refs.map((ref) => tx.get(ref)));
+          docs.forEach((doc, index) => {
+            if (!doc.exists()) tx.set(refs[index], items[index]);
+          });
+        });
       }
 
       function updateGenreOptions() {
@@ -943,11 +1022,21 @@
       }
 
       function openModal(id) { $(id).classList.remove('hidden'); }
-      function closeModal(id) { $(id).classList.add('hidden'); }
+      function closeModal(id) {
+        if (id === 'authModal' && authBusy) return;
+        $(id).classList.add('hidden');
+        if (id === 'authModal') {
+          $('authPassword').value = '';
+          $('authError').textContent = '';
+          $('authError').classList.add('hidden');
+        }
+        if (id === 'detailModal') detailId = null;
+      }
 
       function openDetail(id) {
         const r = records.find((x) => x.id === id);
         if (!r) return;
+        detailId = id;
         const discs = Number(r.discs) || 1;
         const tracks = parseTracklistLines(r.tracklist);
 
@@ -993,48 +1082,46 @@
                 <span class="text-lg font-bold text-emerald-400 tabular-nums">${r.price ? formatPrice(r.price) : 'Не указана'}</span>
               </div>
 
-              ${r.notes ? `<p class="text-sm text-zinc-300 bg-vinyl-card/60 p-3 rounded-xl border border-vinyl-border">${escapeHtml(r.notes)}</p>` : ''}
+              ${r.notes ? `<p class="text-xs text-zinc-400 leading-relaxed bg-vinyl-card/70 border border-vinyl-border rounded-xl p-3">${escapeHtml(r.notes)}</p>` : ''}
 
-              ${isOwner ? `
-                <div class="flex gap-2 pt-1">
-                  <button id="detailEditBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-sm transition">Редактировать</button>
-                  <button id="detailDeleteBtn" type="button" class="px-4 py-2.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/30 text-rose-300 text-sm font-medium transition">Удалить</button>
-                </div>
-              ` : ''}
+              <div class="pt-1">
+                <h3 class="text-xs uppercase tracking-wider text-zinc-400 font-semibold mb-2">Список композиций (${tracks.length})</h3>
+                ${tracks.length
+                  ? `<ul class="max-h-52 overflow-y-auto rounded-xl bg-vinyl-card border border-vinyl-border divide-y divide-vinyl-border/60 text-xs font-mono text-zinc-200">${tracks.map((t) => `<li class="px-3 py-2">${escapeHtml(t)}</li>`).join('')}</ul>`
+                  : `<p class="text-xs text-zinc-500">Треклист не указан.</p>`
+                }
+              </div>
+
+              <div class="flex flex-wrap gap-2 pt-2 owner-only ${isOwner ? '' : 'hidden'}">
+                <button type="button" id="detailEditBtn" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs transition">Редактировать</button>
+                <button type="button" id="detailDeleteBtn" class="px-4 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-300 font-semibold text-xs transition">Удалить</button>
+              </div>
             </div>
           </div>
-
-          <div class="mt-6 pt-5 border-t border-vinyl-border">
-            <h3 class="text-xs uppercase tracking-widest text-zinc-400 font-semibold mb-3">Треклист (${tracks.length})</h3>
-            ${tracks.length ? `
-              <div class="max-h-60 overflow-y-auto pr-1 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                ${tracks.map((line) => {
-                  const m = line.match(/^([A-Z]\d+\.?|\d+\.)\s*(.*)$/);
-                  if (m) {
-                    return `<div class="px-3 py-2 rounded-lg bg-vinyl-card/75 border border-vinyl-border/60 text-xs flex items-baseline gap-2.5">
-                      <span class="text-amber-400 font-mono font-semibold w-7 shrink-0">${escapeHtml(m[1])}</span>
-                      <span class="text-zinc-200 leading-snug">${escapeHtml(m[2])}</span>
-                    </div>`;
-                  }
-                  return `<div class="px-3 py-2 rounded-lg bg-vinyl-card/75 border border-vinyl-border/60 text-xs text-zinc-200">${escapeHtml(line)}</div>`;
-                }).join('')}
-              </div>
-            ` : `<p class="text-xs text-zinc-500">Треклист пока не добавлен.</p>`}
-          </div>
         `;
-        openModal('detailModal');
 
-        if (isOwner) {
-          $('detailEditBtn').onclick = () => { closeModal('detailModal'); openForm(r); };
-          $('detailDeleteBtn').onclick = () => {
+        const editBtn = $('detailEditBtn');
+        if (editBtn) {
+          editBtn.onclick = () => {
+            closeModal('detailModal');
+            openForm(records.find((item) => item.id === r.id) || r);
+          };
+        }
+        const delBtn = $('detailDeleteBtn');
+        if (delBtn) {
+          delBtn.onclick = () => {
+            if (!requireWriteAccess()) return;
             pendingDeleteId = r.id;
-            $('confirmText').textContent = `Удалить «${r.artist} — ${r.title}» из каталога?`;
+            $('confirmText').textContent = `Удалить «${r.title}» (${r.artist})?`;
             openModal('confirmModal');
           };
         }
+        openModal('detailModal');
+        updateAuthUI();
       }
 
       function openForm(rec = null) {
+        if (!requireWriteAccess()) return;
         $('formTitle').textContent = rec && rec.id ? 'Редактировать пластинку' : 'Добавить пластинку';
         $('fId').value = rec?.id || '';
         $('fArtist').value = rec?.artist || '';
@@ -1218,6 +1305,7 @@
 
           resBox.querySelectorAll('[data-pick]').forEach((btn) => {
             btn.onclick = async () => {
+              if (!requireWriteAccess()) return;
               const rawItem = items[Number(btn.dataset.pick)];
               const mode = btn.dataset.mode;
               resBox.querySelectorAll('[data-pick]').forEach((b) => { b.disabled = true; b.classList.add('opacity-50'); });
@@ -1227,12 +1315,11 @@
 
               setImportStatus('', false);
               resBox.querySelectorAll('[data-pick]').forEach((b) => { b.disabled = false; b.classList.remove('opacity-50'); });
-              closeModal('importModal');
 
               const hasTracks = Boolean(enriched.tracklist && enriched.tracklist.trim());
               if (mode === 'add') {
-                records.unshift({
-                  id: 'rec-' + Date.now(),
+                const rec = normalizeRecord({
+                  id: makeId(),
                   artist: enriched.artist,
                   title: enriched.title,
                   year: enriched.year,
@@ -1252,10 +1339,12 @@
                   favorite: false,
                   createdAt: Date.now()
                 });
-                saveRecords();
-                render();
-                showToast(hasTracks ? 'Пластинка и треклист добавлены' : 'Пластинка добавлена (источник не вернул треклист)', hasTracks ? '✓' : '!');
+                if (await runCloudWrite(() => upsertCloudRecord(rec, false), hasTracks ? 'Пластинка и треклист добавлены в общий каталог' : 'Пластинка добавлена в общий каталог (без треклиста)')) {
+                  closeModal('importModal');
+                }
               } else {
+                if (!requireWriteAccess()) return;
+                closeModal('importModal');
                 openForm(enriched);
                 showToast(hasTracks ? 'Форма заполнена вместе с треклистом' : 'Источник не отдал треклист — можно ввести вручную', hasTracks ? '✓' : '!');
               }
@@ -1273,102 +1362,124 @@
         const a = document.createElement('a');
         a.href = url;
         a.download = filename;
+        document.body.appendChild(a);
         a.click();
-        URL.revokeObjectURL(url);
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
 
       function bindEvents() {
+        $('dataMenuBtn').onclick = (e) => {
+          e.stopPropagation();
+          $('dataMenu').classList.toggle('hidden');
+        };
+        document.addEventListener('click', (e) => {
+          if (!e.target.closest('#dataMenu') && !e.target.closest('#dataMenuBtn')) {
+            $('dataMenu').classList.add('hidden');
+          }
+        });
+
+        $('addBtn').onclick = () => openForm(null);
+        $('retrySyncBtn').onclick = () => initFirebase();
+        window.addEventListener('offline', () => {
+          cloudState = 'offline';
+          cloudError = 'Нет подключения к интернету. Редактирование недоступно.';
+          updateAuthUI();
+        });
+        window.addEventListener('online', () => {
+          if (!isWriting) initFirebase();
+        });
+        $('openImportSourcesBtn').onclick = () => {
+          if (!requireWriteAccess()) return;
+          $('dataMenu').classList.add('hidden');
+          openModal('importModal');
+        };
+
+        $('formSearchOnlineBtn').onclick = () => {
+          const q = [$('fArtist').value.trim(), $('fTitle').value.trim()].filter(Boolean).join(' ');
+          if (q) $('sourceSearchInput').value = q;
+          closeModal('formModal');
+          openModal('importModal');
+          if (q) searchOpenSources(q);
+        };
+
         document.querySelectorAll('[data-close]').forEach((btn) => {
           btn.onclick = () => closeModal(btn.dataset.close);
         });
-
-        ['formModal', 'detailModal', 'pinModal', 'confirmModal', 'importModal'].forEach((id) => {
+        ['formModal', 'detailModal', 'confirmModal', 'importModal', 'authModal'].forEach((id) => {
           $(id).addEventListener('click', (e) => {
             if (e.target.id === id) closeModal(id);
           });
         });
 
-        $('dataMenuBtn').onclick = (e) => {
-          e.stopPropagation();
-          $('dataMenu').classList.toggle('hidden');
-        };
-        document.addEventListener('click', () => {
-          $('dataMenu').classList.add('hidden');
-        });
-
-        $('openImportSourcesBtn').onclick = () => {
-          $('dataMenu').classList.add('hidden');
-          openModal('importModal');
-        };
-        $('formSearchOnlineBtn').onclick = () => {
-          closeModal('formModal');
-          openModal('importModal');
-        };
-
-        $('addBtn').onclick = () => openForm();
-
-        $('authBtn').onclick = () => {
-          if (isOwner) {
-            isOwner = false;
+        $('authBtn').onclick = async () => {
+          if (!firebaseModules || isWriting || authBusy) return;
+          const { authMod } = firebaseModules;
+          if (cloudUser) {
+            authBusy = true;
             updateAuthUI();
-            showToast('Вы вышли из режима владельца');
-          } else {
-            pinMode = 'login';
-            $('pinTitle').textContent = 'Вход для владельца';
-            $('pinDesc').innerHTML = 'Введите PIN-код для режима редактирования (по умолчанию: <span class="text-amber-400 font-mono">1234</span>).';
-            $('pinInput').value = '';
-            $('pinError').classList.add('hidden');
-            openModal('pinModal');
-            setTimeout(() => $('pinInput').focus(), 50);
-          }
-        };
-
-        $('changePinBtn').onclick = () => {
-          $('dataMenu').classList.add('hidden');
-          pinMode = 'change';
-          $('pinTitle').textContent = 'Смена PIN-кода';
-          $('pinDesc').textContent = 'Введите новый PIN-код владельца (минимум 4 цифры).';
-          $('pinInput').value = '';
-          $('pinError').classList.add('hidden');
-          openModal('pinModal');
-          setTimeout(() => $('pinInput').focus(), 50);
-        };
-
-        $('pinInput').addEventListener('keydown', (e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            $('pinSubmitBtn').click();
-          }
-        });
-
-        $('pinSubmitBtn').onclick = () => {
-          const val = $('pinInput').value.trim();
-          let savedPin = '1234';
-          try {
-            savedPin = localStorage.getItem(PIN_KEY) || '1234';
-          } catch (e) {}
-          if (pinMode === 'login') {
-            if (val === savedPin) {
-              isOwner = true;
-              updateAuthUI();
-              closeModal('pinModal');
-              showToast('Режим редактирования активирован');
-            } else {
-              $('pinError').textContent = 'Неверный PIN-код';
-              $('pinError').classList.remove('hidden');
-            }
-          } else {
-            if (val.length < 4) {
-              $('pinError').textContent = 'Минимум 4 символа';
-              $('pinError').classList.remove('hidden');
-              return;
-            }
             try {
-              localStorage.setItem(PIN_KEY, val);
-            } catch (e) {}
-            closeModal('pinModal');
-            showToast('PIN-код владельца обновлён');
+              await authMod.signOut(cloudAuth);
+              closeModal('formModal');
+              closeModal('confirmModal');
+              closeModal('importModal');
+              showToast('Вы вышли из режима редактора');
+            } catch (err) {
+              showToast('Ошибка выхода: ' + readableCloudError(err), '!');
+            } finally {
+              authBusy = false;
+              updateAuthUI();
+            }
+          } else {
+            $('authPassword').value = '';
+            $('authError').classList.add('hidden');
+            openModal('authModal');
+            $('authEmail').focus();
           }
+        };
+
+        $('authForm').onsubmit = async (e) => {
+          e.preventDefault();
+          if (!firebaseModules || authBusy || isWriting) return;
+          const email = $('authEmail').value.trim();
+          const password = $('authPassword').value;
+          if (!email || !password) return;
+          authBusy = true;
+          $('authError').classList.add('hidden');
+          updateAuthUI();
+          let success = false;
+          try {
+            const { authMod } = firebaseModules;
+            // Пароль не записывается в localStorage, Firestore или журнал приложения.
+            const cred = await authMod.signInWithEmailAndPassword(cloudAuth, email, password);
+            if (!isOwnerUser(cred.user)) {
+              await authMod.signOut(cloudAuth);
+              throw new Error('У этой учётной записи нет прав редактора.');
+            }
+            success = true;
+            showToast('Вы вошли как редактор');
+          } catch (err) {
+            $('authError').textContent = readableCloudError(err);
+            $('authError').classList.remove('hidden');
+          } finally {
+            $('authPassword').value = '';
+            authBusy = false;
+            updateAuthUI();
+            if (success) closeModal('authModal');
+          }
+        };
+
+        $('exportLegacyBtn').onclick = () => {
+          if (!legacyRecords.length) return;
+          downloadFile(JSON.stringify(legacyRecords, null, 2), 'vinyl-legacy-backup.json', 'application/json;charset=utf-8');
+          $('dataMenu').classList.add('hidden');
+        };
+
+        $('seedCloudBtn').onclick = async () => {
+          $('dataMenu').classList.add('hidden');
+          if (!requireWriteAccess() || !legacyRecords.length) return;
+          if (!confirm('Перенести ' + legacyRecords.length + ' старых локальных записей в общую базу? Существующие облачные записи останутся без изменений.')) return;
+          await runCloudWrite(migrateLegacyRecords, 'Перенос локального каталога завершён');
         };
 
         $('searchInput').oninput = render;
@@ -1396,6 +1507,48 @@
           const card = e.target.closest('[data-open]');
           if (card) openDetail(card.dataset.open);
         });
+        $('tableBody').addEventListener('click', (e) => {
+          const row = e.target.closest('[data-open]');
+          if (row) openDetail(row.dataset.open);
+        });
+
+        $('exportJsonBtn').onclick = () => {
+          $('dataMenu').classList.add('hidden');
+          downloadFile(JSON.stringify(records, null, 2), 'my-vinyl-catalog.json', 'application/json;charset=utf-8');
+          showToast('Каталог экспортирован в JSON');
+        };
+
+        $('exportCsvBtn').onclick = () => {
+          $('dataMenu').classList.add('hidden');
+          const headers = ['Исполнитель', 'Альбом', 'Год', 'Жанры', 'Страна', 'Лейбл', 'Кат. номер', 'Формат', 'Дисков', 'Media', 'Sleeve', 'Цвет', 'Рейтинг', 'Цена (₽)', 'Избранное', 'Треклист', 'Заметки'];
+          const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+          const rows = records.map((r) => [
+            r.artist, r.title, r.year, r.genre, r.country, r.label, r.catno,
+            r.format, r.discs || 1, r.mediaCond, r.sleeveCond, r.color,
+            r.rating || '', r.price || 0, r.favorite ? 'Да' : 'Нет',
+            parseTracklistLines(r.tracklist).join(' | '), r.notes
+          ].map(esc).join(';'));
+          downloadFile('\uFEFF' + [headers.map(esc).join(';'), ...rows].join('\r\n'), 'my-vinyl-catalog.csv', 'text/csv;charset=utf-8');
+          showToast('Каталог экспортирован в CSV');
+        };
+
+        $('importJsonInput').onchange = async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          try {
+            if (!requireWriteAccess()) return;
+            if (file.size > 10 * 1024 * 1024) throw new Error('Файл больше 10 МБ. Разделите JSON на несколько файлов.');
+            const items = validateImport(JSON.parse(await file.text()));
+            if (!confirm('Добавить или обновить ' + items.length + ' записей в общей базе? Записи с совпадающими ID будут обновлены, остальные останутся.')) return;
+            await runCloudWrite(() => importCloudRecords(items), 'Облачный импорт завершён: ' + items.length);
+          } catch (err) {
+            showToast('Ошибка импорта JSON: ' + err.message, '!');
+          } finally {
+            e.target.value = '';
+            $('dataMenu').classList.add('hidden');
+          }
+        };
+
         document.querySelectorAll('#fRatingStars [data-star]').forEach((btn) => {
           btn.onclick = () => setFormRating(Number(btn.dataset.star));
         });
@@ -1468,11 +1621,12 @@
           if (q) searchOpenSources(q);
         };
 
-        $('recordForm').onsubmit = (e) => {
+        $('recordForm').onsubmit = async (e) => {
           e.preventDefault();
+          if (!requireWriteAccess()) return;
           const id = $('fId').value;
           const payload = {
-            id: id || ('rec-' + Date.now()),
+            id: id || makeId(),
             artist: $('fArtist').value.trim(),
             title: $('fTitle').value.trim(),
             year: $('fYear').value ? Number($('fYear').value) : '',
@@ -1493,28 +1647,21 @@
             rating: Number($('fRating').value) || 0,
             createdAt: id ? (records.find((r) => r.id === id)?.createdAt || Date.now()) : Date.now()
           };
-          if (id) {
-            const idx = records.findIndex((r) => r.id === id);
-            if (idx !== -1) records[idx] = payload;
-            showToast('Изменения сохранены');
-          } else {
-            records.unshift(payload);
-            showToast('Пластинка добавлена');
+          const rec = normalizeRecord(payload);
+          if (!rec.artist || !rec.title) { showToast('Укажите исполнителя и альбом', '!'); return; }
+          if (await runCloudWrite(() => upsertCloudRecord(rec, !!id), id ? 'Изменения сохранены в облаке' : 'Пластинка добавлена в общий каталог')) {
+            closeModal('formModal');
           }
-          saveRecords();
-          closeModal('formModal');
-          render();
         };
 
-        $('confirmDeleteBtn').onclick = () => {
-          if (!pendingDeleteId) return;
-          records = records.filter((r) => r.id !== pendingDeleteId);
-          pendingDeleteId = null;
-          saveRecords();
-          closeModal('confirmModal');
-          closeModal('detailModal');
-          render();
-          showToast('Пластинка удалена');
+        $('confirmDeleteBtn').onclick = async () => {
+          if (!pendingDeleteId || !requireWriteAccess()) return;
+          const deletedId = pendingDeleteId;
+          if (await runCloudWrite(() => deleteCloudRecord(deletedId), 'Пластинка удалена из общего каталога')) {
+            pendingDeleteId = null;
+            closeModal('confirmModal');
+            closeModal('detailModal');
+          }
         };
       }
 
@@ -1522,6 +1669,7 @@
       updateAuthUI();
       bindEvents();
       render();
+      initFirebase();
     })();
   </script>
 </body>
