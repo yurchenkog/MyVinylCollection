@@ -150,9 +150,43 @@
       width: 100%;
       padding-top: 86%;
     }
-    .record-card .vinyl-artwork .record-cover { grid-area: art; }
-    /* All cards reserve the same metadata row, with or without Spotify.
-       The LP count lives outside artwork so no cover gets an overlay. */
+    /* The LP sticker sits on the top-left sleeve edge, not over the
+       licensed artwork. Reserve room above EVERY artwork equally; this
+       changes no cover/disc geometry or horizontal slide positions. */
+    .record-card .vinyl-artwork { margin-top: 24px; }
+    .record-card .record-cover-frame {
+      grid-area: art;
+      position: relative;
+      width: var(--cover-size, 86%);
+      z-index: 100;
+    }
+    .record-card .record-cover-frame .record-cover { width: 100%; }
+    .record-card .record-format-label {
+      position: absolute;
+      bottom: calc(100% + 3px);
+      left: 0;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 20px;
+      white-space: nowrap;
+    }
+    .record-card .record-format-label .record-lp-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 20px;
+      padding: 0 8px;
+      border-radius: 6px;
+      background: rgba(0,0,0,.7);
+      border: 1px solid rgba(251,191,36,.2);
+      color: #fcd34d;
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1;
+    }
+    /* All cards reserve the same Spotify attribution row. */
     .record-card .record-source-row {
       display: flex;
       align-items: center;
@@ -177,7 +211,6 @@
       flex-shrink: 0;
     }
     .record-card .record-source-slot { min-width: 0; overflow: hidden; }
-    .record-card .record-format-label { flex-shrink: 0; white-space: nowrap; }
 
     @media (hover: hover) {
       .record-card:hover .card-vinyl, .record-card:focus-within .card-vinyl {
@@ -1465,16 +1498,18 @@
               <article data-open="${escapeHtml(r.id)}" class="record-card group cursor-pointer rounded-2xl bg-vinyl-surface border border-vinyl-border hover:border-amber-500/40 p-4 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/50 flex flex-col overflow-hidden">
                 <div class="vinyl-artwork ${discCount(r.discs) > 1 ? 'multi-disc' : ''} mb-4" style="${artworkStyle(r)}">
                   ${discMarkup(r)}
-                  <div class="record-cover rounded-xl shadow-lg shadow-black/60 border border-white/10">
-                    ${coverHTML(r)}
+                  <div class="record-cover-frame">
+                    <div class="record-format-label">
+                      <span class="record-lp-badge">${discs}×LP</span>
+                      ${r.favorite ? '<span class="text-rose-400 text-xs" aria-label="Избранное">★</span>' : ''}
+                    </div>
+                    <div class="record-cover rounded-xl shadow-lg shadow-black/60 border border-white/10">
+                      ${coverHTML(r)}
+                    </div>
                   </div>
                 </div>
                 <div class="record-source-row">
                   <div class="record-source-slot">${spotifyAttribution(spotifyPage)}</div>
-                  <div class="record-format-label flex items-center gap-1.5">
-                    ${r.favorite ? '<span class="text-rose-400 text-xs" aria-label="Избранное">★</span>' : ''}
-                    <span class="px-2 py-0.5 rounded-md bg-black/40 text-[10px] font-semibold text-amber-300 border border-amber-400/20">${discs}×LP</span>
-                  </div>
                 </div>
                 <h3 class="font-bold text-white truncate text-sm">${escapeHtml(r.title)}</h3>
                 <p class="text-xs text-zinc-400 truncate mt-0.5">${escapeHtml(r.artist)} · ${escapeHtml(r.year || '—')}</p>
@@ -1535,6 +1570,33 @@
         if (id === 'formModal') resetCoverPicker();
       }
 
+      // A detail window is regenerated on every open and Firebase update.
+      // Delegate clicks to the stable modal roots instead of binding temporary buttons.
+      function bindModalDismissal() {
+        const modalIds = ['authModal', 'importModal', 'confirmModal', 'detailModal', 'formModal'];
+        for (const id of modalIds) {
+          const modal = $(id);
+          modal.addEventListener('click', (event) => {
+            const button = event.target.closest?.('[data-close]');
+            if (button && modal.contains(button) && button.dataset.close === id && !button.disabled) {
+              event.preventDefault();
+              closeModal(id);
+              return;
+            }
+            if (event.target === modal) closeModal(id);
+          });
+        }
+        document.addEventListener('keydown', (event) => {
+          if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.repeat) return;
+          const id = modalIds.find((item) => !$(item).classList.contains('hidden'));
+          if (!id) return;
+          // The disc-color menu handles its own Escape before the parent dialog.
+          if (id === 'formModal' && event.target.closest?.('[data-disc-color-input]')) return;
+          event.preventDefault();
+          closeModal(id);
+        });
+      }
+
       function openDetail(id) {
         const r = records.find((x) => x.id === id);
         if (!r) return;
@@ -1543,7 +1605,7 @@
         const tracks = parseTracklistLines(r.tracklist);
 
         $('detailContent').innerHTML = `
-          <button type="button" data-close="detailModal" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-vinyl-card hover:bg-zinc-800 text-zinc-300 hover:text-white flex items-center justify-center z-20">✕</button>
+          <button type="button" data-close="detailModal" aria-label="Закрыть карточку альбома" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-vinyl-card hover:bg-zinc-800 text-zinc-300 hover:text-white flex items-center justify-center z-[110]">✕</button>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
             <div class="vinyl-artwork ${discCount(r.discs) > 1 ? 'multi-disc' : ''} max-w-[290px] mx-auto" style="${artworkStyle(r)}">
               ${discMarkup(r, true)}
@@ -2488,14 +2550,7 @@
           if (q) searchOpenSources(q);
         };
 
-        document.querySelectorAll('[data-close]').forEach((btn) => {
-          btn.onclick = () => closeModal(btn.dataset.close);
-        });
-        ['formModal', 'detailModal', 'confirmModal', 'importModal', 'authModal'].forEach((id) => {
-          $(id).addEventListener('click', (e) => {
-            if (e.target.id === id) closeModal(id);
-          });
-        });
+        bindModalDismissal();
 
         $('authBtn').onclick = async () => {
           if (!firebaseModules || isWriting || authBusy) return;
