@@ -136,6 +136,7 @@
        vertically centred in a reserved artwork area; absolutely positioned
        discs use the same area and share the cover’s horizontal centreline. */
     .record-card .vinyl-artwork {
+      flex: 0 0 auto;
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas: 'art';
@@ -150,6 +151,34 @@
       padding-top: 86%;
     }
     .record-card .vinyl-artwork .record-cover { grid-area: art; }
+    /* All cards reserve the same metadata row, with or without Spotify.
+       The LP count lives outside artwork so no cover gets an overlay. */
+    .record-card .record-source-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      height: 24px;
+      flex: 0 0 24px;
+      margin-bottom: 4px;
+      min-width: 0;
+    }
+    .record-card .record-source-row [data-spotify-link] {
+      min-width: 0;
+      flex: 0 1 auto;
+      height: 22px;
+      white-space: nowrap;
+    }
+    .record-card .record-source-row [data-spotify-link] img {
+      width: 72px;
+      height: 20px;
+      max-height: 20px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+    .record-card .record-source-slot { min-width: 0; overflow: hidden; }
+    .record-card .record-format-label { flex-shrink: 0; white-space: nowrap; }
+
     @media (hover: hover) {
       .record-card:hover .card-vinyl, .record-card:focus-within .card-vinyl {
         left: var(--disc-out);
@@ -1431,17 +1460,22 @@
           $('gridView').innerHTML = filtered.map((r) => {
             const discs = Number(r.discs) || 1;
             const tracksCount = parseTracklistLines(r.tracklist).length;
+            const spotifyPage = spotifyPageFromCover(r.cover);
             return `
               <article data-open="${escapeHtml(r.id)}" class="record-card group cursor-pointer rounded-2xl bg-vinyl-surface border border-vinyl-border hover:border-amber-500/40 p-4 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/50 flex flex-col overflow-hidden">
                 <div class="vinyl-artwork ${discCount(r.discs) > 1 ? 'multi-disc' : ''} mb-4" style="${artworkStyle(r)}">
                   ${discMarkup(r)}
                   <div class="record-cover rounded-xl shadow-lg shadow-black/60 border border-white/10">
                     ${coverHTML(r)}
-                    ${spotifyPageFromCover(r.cover)?'':`<span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/70 backdrop-blur text-[10px] font-semibold text-amber-300 border border-amber-400/20">${discs}×LP</span>`}
-                    ${r.favorite && !spotifyPageFromCover(r.cover) ? '<span class="absolute top-2 right-2 text-rose-400 drop-shadow text-sm">★</span>' : ''}
                   </div>
                 </div>
-                ${spotifyPageFromCover(r.cover)?`<div class="flex items-center justify-between gap-2 mb-1">${spotifyAttribution(spotifyPageFromCover(r.cover))}<span class="text-[10px] text-amber-300">${discs}×LP ${r.favorite?'★':''}</span></div>`:''}
+                <div class="record-source-row">
+                  <div class="record-source-slot">${spotifyAttribution(spotifyPage)}</div>
+                  <div class="record-format-label flex items-center gap-1.5">
+                    ${r.favorite ? '<span class="text-rose-400 text-xs" aria-label="Избранное">★</span>' : ''}
+                    <span class="px-2 py-0.5 rounded-md bg-black/40 text-[10px] font-semibold text-amber-300 border border-amber-400/20">${discs}×LP</span>
+                  </div>
+                </div>
                 <h3 class="font-bold text-white truncate text-sm">${escapeHtml(r.title)}</h3>
                 <p class="text-xs text-zinc-400 truncate mt-0.5">${escapeHtml(r.artist)} · ${escapeHtml(r.year || '—')}</p>
                 ${r.rating ? `<div class="mt-1">${renderStarsHTML(r.rating, 'text-[11px]')}</div>` : ''}
