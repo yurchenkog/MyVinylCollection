@@ -479,9 +479,20 @@
             <img id="fCoverPreview" class="hidden w-14 h-14 rounded-lg object-contain bg-vinyl-card border border-vinyl-border" alt="Текущая обложка" referrerpolicy="no-referrer" />
             <button id="findCoverBtn" type="button" class="px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 hover:bg-amber-500/25 text-xs font-semibold transition">Найти обложки</button>
           </div>
+          <details class="mt-2 rounded-xl border border-vinyl-border px-3 py-2">
+            <summary class="cursor-pointer text-xs text-zinc-300">Источник Spotify · токен доступа</summary>
+            <div class="mt-2 flex gap-2">
+              <input id="spotifyCoverToken" type="password" autocomplete="off" spellcheck="false" placeholder="Access Token (Bearer)" aria-label="Токен доступа Spotify" class="min-w-0 flex-1 px-3 py-2 rounded-lg bg-vinyl-card border border-vinyl-border text-xs text-white" />
+              <button id="spotifyClearToken" type="button" class="px-3 py-2 rounded-lg bg-vinyl-card border border-vinyl-border text-xs text-zinc-300">Очистить</button>
+            </div>
+            <p class="mt-1 text-[11px] text-zinc-500">Токен хранится только до обновления страницы или выхода редактора. Не отправляется в Firebase.</p>
+          </details>
+          <div id="fCoverAttribution" class="mt-1"></div>
           <div id="coverPicker" class="hidden mt-3 rounded-xl border border-vinyl-border p-3 space-y-3">
             <p id="coverSearchStatus" role="status" aria-live="polite" class="text-xs text-zinc-400"></p>
+            <a id="yandexCoverSearchLink" target="_blank" rel="noopener noreferrer" class="inline-flex text-xs text-amber-300 hover:underline">Яндекс Музыка · ручной поиск ↗</a>
             <div id="coverCandidates" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+            <div id="spotifyCandidates" class="hidden border-t border-vinyl-border pt-3 space-y-2"></div>
           </div>
         </div>
 
@@ -1125,6 +1136,7 @@
         $('modeSubtitle').textContent = isOwner ? 'Режим редактирования · ' + (cloudUser?.email || 'Редактор') : 'Режим просмотра · Гость';
         $('exportLegacyBtn').classList.toggle('hidden', !legacyRecords.length);
         $('seedCloudBtn').classList.toggle('hidden', !legacyRecords.length || !isOwner);
+        if(!isOwner) $('spotifyCoverToken').value='';
         const disabled = !canWrite() || isWriting;
         for (const id of ['addBtn', 'seedCloudBtn', 'importJsonInput', 'openImportSourcesBtn', 'confirmDeleteBtn', 'detailEditBtn', 'detailDeleteBtn', 'detailCoverBtn', 'findCoverBtn']) {
           if ($(id)) $(id).disabled = disabled;
@@ -1403,10 +1415,11 @@
                   ${discMarkup(r)}
                   <div class="record-cover rounded-xl shadow-lg shadow-black/60 border border-white/10">
                     ${coverHTML(r)}
-                    <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/70 backdrop-blur text-[10px] font-semibold text-amber-300 border border-amber-400/20">${discs}×LP</span>
-                    ${r.favorite ? '<span class="absolute top-2 right-2 text-rose-400 drop-shadow text-sm">★</span>' : ''}
+                    ${spotifyPageFromCover(r.cover)?'':`<span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/70 backdrop-blur text-[10px] font-semibold text-amber-300 border border-amber-400/20">${discs}×LP</span>`}
+                    ${r.favorite && !spotifyPageFromCover(r.cover) ? '<span class="absolute top-2 right-2 text-rose-400 drop-shadow text-sm">★</span>' : ''}
                   </div>
                 </div>
+                ${spotifyPageFromCover(r.cover)?`<div class="flex items-center justify-between gap-2 mb-1">${spotifyAttribution(spotifyPageFromCover(r.cover))}<span class="text-[10px] text-amber-300">${discs}×LP ${r.favorite?'★':''}</span></div>`:''}
                 <h3 class="font-bold text-white truncate text-sm">${escapeHtml(r.title)}</h3>
                 <p class="text-xs text-zinc-400 truncate mt-0.5">${escapeHtml(r.artist)} · ${escapeHtml(r.year || '—')}</p>
                 ${r.rating ? `<div class="mt-1">${renderStarsHTML(r.rating, 'text-[11px]')}</div>` : ''}
@@ -1430,6 +1443,7 @@
                     <div class="min-w-0">
                       <div class="font-semibold text-white truncate">${escapeHtml(r.title)}</div>
                       <div class="text-xs text-zinc-400 truncate">${escapeHtml(r.artist)}</div>
+                      ${spotifyAttribution(spotifyPageFromCover(r.cover))}
                     </div>
                   </div>
                 </td>
@@ -1492,6 +1506,7 @@
                 </div>
                 <h2 class="text-2xl font-bold text-white mt-1 leading-tight">${escapeHtml(r.title)}</h2>
                 <p class="text-base text-zinc-300 mt-0.5">${escapeHtml(r.artist)}</p>
+                ${spotifyAttribution(spotifyPageFromCover(r.cover))}
                 ${r.rating ? `<div class="mt-2 flex items-center gap-2">${renderStarsHTML(r.rating, 'text-base')}<span class="text-xs text-zinc-400">${r.rating} / 5</span></div>` : ''}
               </div>
 
@@ -1596,6 +1611,59 @@
           return u.protocol === 'https:' && !u.username && !u.password ? u.href : '';
         } catch (_) { return ''; }
       };
+      const SPOTIFY_LOGO = 'https://upload.wikimedia.org/wikipedia/commons/2/24/Spotify_2024_logo.svg';
+      function spotifyImageURL(value) {
+        const safe=coverHttps(value);
+        if(!safe)return '';
+        const u=new URL(safe);
+        return (u.hostname==='i.scdn.co' || u.hostname.endsWith('.spotifycdn.com')) ? safe : '';
+      }
+      function spotifyAlbumPage(id) {
+        return /^[A-Za-z0-9]{22}$/.test(String(id||'')) ? 'https://open.spotify.com/album/'+id : '';
+      }
+      function spotifyStoredImageURL(image,id) {
+        const safe=spotifyImageURL(image);
+        if(!safe || !spotifyAlbumPage(id))return '';
+        const u=new URL(safe);
+        u.hash='spotify-album='+id;
+        return u.href;
+      }
+      function spotifyPageFromCover(value) {
+        const safe=spotifyImageURL(value);
+        if(!safe)return '';
+        const match=new URL(safe).hash.match(/^#spotify-album=([A-Za-z0-9]{22})$/);
+        return match ? spotifyAlbumPage(match[1]) : '';
+      }
+      function spotifyAttribution(page) {
+        if(!page || !/^https:\/\/open\.spotify\.com\/album\/[A-Za-z0-9]{22}$/.test(page))return '';
+        return `<a href="${escapeHtml(page)}" target="_blank" rel="noopener noreferrer" data-spotify-link class="inline-flex items-center gap-1.5 text-[11px] text-emerald-400 hover:underline" aria-label="Открыть альбом в Spotify"><img src="${SPOTIFY_LOGO}" alt="Spotify" width="72" height="20" class="w-[72px] h-auto object-contain" loading="lazy" decoding="async" referrerpolicy="no-referrer" /><span>Открыть</span></a>`;
+      }
+      function spotifyTokenValue(raw) {
+        return String(raw||'').trim().replace(/^Bearer\s+/i,'').trim();
+      }
+      async function coverSpotify(q,signal,rawToken) {
+        const token=spotifyTokenValue(rawToken);
+        if(!token)return [];
+        if(!/^[A-Za-z0-9._~+\/=-]+$/.test(token))throw new Error('Токен Spotify имеет неверный формат');
+        const searchText=v=>String(v||'').replace(/["\\]/g,' ').trim();
+        const params=new URLSearchParams({q:'artist:"'+searchText(q.artist)+'" album:"'+searchText(q.title)+'"',type:'album',limit:'10',market:'US'});
+        const data=await coverJSON('https://api.spotify.com/v1/search?'+params,signal,{Authorization:'Bearer '+token});
+        const list=(data.albums?.items||[]).filter(x=>spotifyAlbumPage(x?.id)).map(x=>({
+          source:'Spotify',id:x.id,artist:(x.artists||[]).map(a=>a.name).join(', '),title:x.name,year:String(x.release_date||'').slice(0,4),
+          vinyl:false,page:spotifyAlbumPage(x.id),images:(x.images||[]).filter(i=>spotifyImageURL(i.url)).sort((a,b)=>Math.min(b.width||0,b.height||0)-Math.min(a.width||0,a.height||0))
+        }));
+        const out=[];
+        const ranked=coverRank(q,list).slice(0,4);
+        for(let i=0;i<ranked.length && !signal.aborted;i+=2){
+          const batch=await Promise.all(ranked.slice(i,i+2).map(async c=>{
+            const img=await coverBestImage(c.images.slice(0,2).map(x=>x.url),signal);
+            const url=img&&spotifyStoredImageURL(img.url,c.id);
+            return url?{...c,...img,url}:null;
+          }));
+          out.push(...batch.filter(Boolean));
+        }
+        return out;
+      }
       const coverNorm = (v) => String(v ?? '').normalize('NFKC').toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, '');
       const coverTextMatch = (a,b) => {
         a = coverNorm(a); b = coverNorm(b);
@@ -1747,6 +1815,8 @@
         $('coverPicker').classList.add('hidden');
         $('coverSearchStatus').textContent = '';
         $('coverCandidates').replaceChildren();
+        $('spotifyCandidates').replaceChildren();
+        $('spotifyCandidates').classList.add('hidden');
         $('findCoverBtn').disabled = false;
         $('findCoverBtn').textContent = 'Найти обложки';
       }
@@ -1760,11 +1830,14 @@
         const epoch = coverFormEpoch, controller = new AbortController();
         coverSearchController = controller;
         $('coverPicker').classList.remove('hidden');
+        $('yandexCoverSearchLink').href='https://music.yandex.ru/search?'+new URLSearchParams({text:q.artist+' '+q.title});
         $('findCoverBtn').textContent = 'Повторить поиск';
         $('coverSearchStatus').textContent = 'Ищем лицевые обложки по изданиям…';
         const token = $('discogsTokenInput').value.trim();
         const tasks = [['MusicBrainz / CAA',coverMusicBrainz(q,controller.signal)]];
         if (token) tasks.push(['Discogs',coverDiscogs(q,controller.signal,token)]);
+        const spotifyToken=spotifyTokenValue($('spotifyCoverToken').value);
+        if(spotifyToken)tasks.push(['Spotify',coverSpotify(q,controller.signal,spotifyToken)]);
         let candidates=[], done=0, failed=[];
         const current = () => epoch===coverFormEpoch && !controller.signal.aborted;
         const draw = () => {
@@ -1773,15 +1846,21 @@
           $('coverSearchStatus').textContent = (done<tasks.length?'Поиск продолжается. ':'')+
             (sorted.length?'Вариантов: '+sorted.length:done===tasks.length?'Подходящие доступные обложки не найдены.':'Проверяем изображения…')+
             (failed.length?' Не ответили: '+failed.join(', ')+'.':'')+
-            (!token?' Discogs: токен не указан (в импорте релизов).':'');
-          $('coverCandidates').innerHTML = sorted.map((c,i)=>`<div class="p-2 rounded-xl bg-vinyl-card border border-vinyl-border min-w-0 flex flex-col gap-1.5">
+            (!token?' Discogs: токен не указан (в импорте релизов).':'')+
+            (!spotifyToken?' Spotify: введите токен доступа.':'');
+          const candidateHTML = (c,i)=>`<div class="p-2 rounded-xl bg-vinyl-card border border-vinyl-border min-w-0 flex flex-col gap-1.5">
             <img src="${escapeHtml(c.url)}" alt="${escapeHtml(c.title||q.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="w-full aspect-square object-contain rounded-lg bg-zinc-900">
-            <a href="${escapeHtml(c.page)}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-amber-300 hover:underline">${escapeHtml(c.source)}</a>
+            ${c.source==='Spotify'?spotifyAttribution(c.page):`<a href="${escapeHtml(c.page)}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-amber-300 hover:underline">${escapeHtml(c.source)}</a>`}
+            ${c.source==='Spotify'?`<div class="text-xs text-white break-words">${escapeHtml(c.title)} · ${escapeHtml(c.artist)}</div>`:''}
             <div class="text-xs text-zinc-300 tabular-nums">${c.width} × ${c.height} · ${coverQuality(c)===2?'HD':coverQuality(c)===1?'Хорошее':'Низкое качество / не квадрат'}</div>
             <div class="text-[11px] text-zinc-400 break-words">${escapeHtml([c.year,c.country,c.catno].filter(Boolean).join(' · ')||'Издание без уточнений')}</div>
-            <div class="text-[11px] ${c.match.exact?'text-emerald-400':'text-zinc-400'}">${c.seed?'Выбранный релиз':c.match.exact?'Совпадает кат. номер':'Сверьте издание'}</div>
-            <button type="button" data-cover-pick="${i}" class="mt-auto py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-semibold">Выбрать</button></div>`).join('');
-          $('coverCandidates').querySelectorAll('[data-cover-pick]').forEach(btn=>btn.onclick=()=>{
+            <div class="text-[11px] ${c.match.exact?'text-emerald-400':'text-zinc-400'}">${c.source==='Spotify'?'Цифровой альбом · сверьте виниловое издание':c.seed?'Выбранный релиз':c.match.exact?'Совпадает кат. номер':'Сверьте издание'}</div>
+            <button type="button" data-cover-pick="${i}" class="mt-auto py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-semibold">Выбрать</button></div>`;
+          $('coverCandidates').innerHTML=sorted.map((c,i)=>c.source!=='Spotify'?candidateHTML(c,i):'').join('');
+          const spotifyHTML=sorted.map((c,i)=>c.source==='Spotify'?candidateHTML(c,i):'').join('');
+          $('spotifyCandidates').classList.toggle('hidden',!spotifyHTML);
+          $('spotifyCandidates').innerHTML=spotifyHTML?`<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${spotifyHTML}</div>`:'';
+          [...$('coverCandidates').querySelectorAll('[data-cover-pick]'),...$('spotifyCandidates').querySelectorAll('[data-cover-pick]')].forEach(btn=>btn.onclick=()=>{
             if (!current() || !requireWriteAccess()) return;
             // Do not apply a search made for a previously edited album.
             if ($('fArtist').value.trim()!==q.artist || $('fTitle').value.trim()!==q.title || $('fYear').value!==q.year || $('fCatno').value.trim()!==q.catno || $('fLabel').value.trim()!==q.label || $('fCountry').value.trim()!==q.country) {showToast('Данные альбома изменились. Повторите поиск.','!');return;}
@@ -1791,10 +1870,17 @@
             controller.abort();
             $('coverSearchStatus').textContent='Обложка выбрана. Нажмите «Сохранить», чтобы обновить Firebase.';
             $('coverCandidates').replaceChildren();
+            $('spotifyCandidates').replaceChildren();
+            $('spotifyCandidates').classList.add('hidden');
           });
         };
         await Promise.all(tasks.map(async ([name,promise])=>{
-          try { candidates.push(...await promise); } catch (_) { if(current()) failed.push(name); }
+          try { candidates.push(...await promise); } catch (error) {
+            if(current()){
+              const status=String(error?.message||'');
+              failed.push(name==='Spotify'?(status==='HTTP 401'?'Spotify — токен истёк или неверен':status==='HTTP 403'?'Spotify — доступ запрещён':status==='HTTP 429'?'Spotify — лимит запросов':status==='Токен Spotify имеет неверный формат'?'Spotify — неверный формат Access Token':'Spotify — не удалось подключиться'):name);
+            }
+          }
           finally {done++;draw();}
         }));
       }
@@ -1803,11 +1889,13 @@
         img.classList.toggle('hidden',!url);
         img.onerror=()=>img.classList.add('hidden');
         if(url) img.src=url; else img.removeAttribute('src');
+        $('fCoverAttribution').innerHTML=spotifyAttribution(spotifyPageFromCover(url));
       }
 
       // Local optimized artwork cache, only for CAA and same-origin images.
       // Other providers use their normal browser HTTP caching and original URL.
       function coverCacheAllowed(url) {
+        if(spotifyImageURL(url))return false;
         try { const u=new URL(url,location.href); return u.origin===location.origin || u.hostname==='coverartarchive.org' || u.hostname==='archive.org' || u.hostname.endsWith('.archive.org'); }
         catch (_) {return false;}
       }
@@ -2138,6 +2226,8 @@
 
         $('addBtn').onclick = () => openForm(null);
         $('findCoverBtn').onclick = findCoverVariants;
+        $('spotifyCoverToken').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();findCoverVariants();}});
+        $('spotifyClearToken').onclick=()=>{$('spotifyCoverToken').value='';resetCoverPicker();showToast('Токен Spotify удалён');};
         $('fCover').addEventListener('input',updateCoverPreview);
         $('retrySyncBtn').onclick = refreshCatalog;
         $('fGenreSelect').onchange = (e) => {
@@ -2190,6 +2280,7 @@
             updateAuthUI();
             try {
               await authMod.signOut(cloudAuth);
+              $('spotifyCoverToken').value='';
               closeModal('formModal');
               closeModal('confirmModal');
               closeModal('importModal');
@@ -2224,6 +2315,7 @@
             const cred = await authMod.signInWithEmailAndPassword(cloudAuth, email, password);
             if (!isOwnerUser(cred.user)) {
               await authMod.signOut(cloudAuth);
+              $('spotifyCoverToken').value='';
               throw new Error('У этой учётной записи нет прав редактора.');
             }
             success = true;
@@ -2274,10 +2366,12 @@
         };
 
         $('gridView').addEventListener('click', (e) => {
+          if(e.target.closest('[data-spotify-link]'))return;
           const card = e.target.closest('[data-open]');
           if (card) openDetail(card.dataset.open);
         });
         $('tableBody').addEventListener('click', (e) => {
+          if(e.target.closest('[data-spotify-link]'))return;
           const row = e.target.closest('[data-open]');
           if (row) openDetail(row.dataset.open);
         });
