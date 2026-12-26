@@ -108,6 +108,19 @@
                   0 0 0 2px rgba(8,8,12,.97),
                   4px 2px 6px 1px rgba(0,0,0,.90);
     }
+    /* Keep the fallback visible until the actual Three.js image decodes. */
+    .vinyl-artwork .vinyl-3d-image {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      display: none; object-fit: contain; pointer-events: none;
+    }
+    .vinyl-artwork .vinyl-disc.vinyl-3d-ready {
+      background: none !important;
+      box-shadow: none !important;
+      filter: drop-shadow(2px 3px 2px rgba(0,0,0,.87));
+    }
+    .vinyl-artwork .vinyl-3d-ready > .vinyl-3d-image { display: block; }
+    .vinyl-artwork .vinyl-3d-ready > .vinyl-sheen,
+    .vinyl-artwork .vinyl-3d-ready > .vinyl-label { display:none !important; }
     .vinyl-artwork .vinyl-label {
       position: absolute;
       top: 50%;
@@ -753,7 +766,7 @@
 
       function artworkGeometry(count) {
         const cover = count === 1 ? 86 : count === 2 ? 65 : count === 3 ? 58 : 52;
-        const size = cover * (count === 1 ? 0.953 : 0.90);
+        const size = cover * 0.953;
         return {cover, size};
       }
 
@@ -779,7 +792,7 @@
           // All discs slide horizontally along the same centreline as a single LP.
           const top = 50;
           const css = '--disc-in:' + inside + '%;--disc-rest:' + rest + '%;--disc-out:' + end + '%;--disc-top:' + top + '%;--disc-layer:' + (colors.length - i) + ';--disc-delay:' + Math.min(i * 90, 600) + 'ms;';
-          return `<div class="${detail ? 'detail-vinyl-wrap' : 'card-vinyl'} vinyl-disc" aria-label="Диск ${i+1}: ${escapeHtml(color)}" title="Диск ${i+1}: ${escapeHtml(color)}" style="${css}${getVinylStyle(color)}">
+          return `<div class="${detail ? 'detail-vinyl-wrap' : 'card-vinyl'} vinyl-disc" data-vinyl-3d="${escapeHtml(color)}" aria-label="Диск ${i+1}: ${escapeHtml(color)}" title="Диск ${i+1}: ${escapeHtml(color)}" style="${css}${getVinylStyle(color)}">
             <div class="${detail ? 'detail-vinyl-spin ' : ''}absolute inset-0 rounded-full vinyl-sheen"></div>
             <div class="vinyl-label bg-gradient-to-br from-amber-300 to-amber-600 flex items-center justify-center">
               <div class="w-2 h-2 rounded-full bg-vinyl-bg"></div>
@@ -1948,11 +1961,230 @@
         };
       }
 
+      // Shared Three.js WebGL renderer. Render actual 3D vinyl models to cached
+      // transparent images; keep the existing DOM slide animation and CSS fallback.
+      async function startVinyl3D() {
+        let T, renderer;
+        try {
+          try {
+            T = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+          } catch (_) {
+            T = await import('https://unpkg.com/three@0.160.0/build/three.module.js');
+          }
+          renderer = new T.WebGLRenderer({alpha:true, antialias:true, preserveDrawingBuffer:true, powerPreference:'low-power'});
+          renderer.setPixelRatio(1);
+          renderer.setSize(512,512,false);
+          renderer.setClearColor(0x000000,0);
+          renderer.outputColorSpace = T.SRGBColorSpace;
+          renderer.toneMapping = T.ACESFilmicToneMapping;
+          renderer.toneMappingExposure = 1.15;
+        } catch (error) {
+          console.info('3D vinyl unavailable; using existing CSS discs.',error);
+          return;
+        }
+
+        const scene = new T.Scene();
+        const camera = new T.OrthographicCamera(-1.025,1.025,1.025,-1.025,0.1,10);
+        camera.position.set(0,0,4);
+        camera.lookAt(0,0,0);
+        scene.add(new T.HemisphereLight(0xffffff,0x73768b,2.1));
+        const key = new T.DirectionalLight(0xfff5e7,3.2);
+        key.position.set(-2.2,3.3,4.0);
+        scene.add(key);
+        const fill = new T.DirectionalLight(0xd0e2ff,1.4);
+        fill.position.set(3.0,-2.5,2.7);
+        scene.add(fill);
+        const model = new T.Group();
+        // Slight, identical 3D tilt for every pressing. All centers remain aligned.
+        model.rotation.set(0.10,-0.13,-0.10);
+        scene.add(model);
+
+        // Physical annulus: real spindle hole, beveled outer rim and thickness.
+        const shape = new T.Shape();
+        shape.absarc(0,0,0.995,0,Math.PI*2,false);
+        const hole = new T.Path();
+        hole.absarc(0,0,0.043,0,Math.PI*2,true);
+        shape.holes.push(hole);
+        const bodyGeo = new T.ExtrudeGeometry(shape,{
+          depth:0.035, bevelEnabled:true, bevelThickness:0.009,
+          bevelSize:0.006, bevelSegments:3, curveSegments:80, steps:1
+        });
+        bodyGeo.translate(0,0,-0.0175);
+        const surfaceGeo = new T.RingGeometry(0.038,0.992,192,1);
+        const rimGeo = new T.TorusGeometry(0.987,0.0048,8,192);
+
+        // True concentric surface relief as a bump map with fine microgrooves.
+        const bumpCanvas = document.createElement('canvas');
+        bumpCanvas.width=bumpCanvas.height=1024;
+        const bc=bumpCanvas.getContext('2d');
+        bc.fillStyle='#888'; bc.fillRect(0,0,1024,1024);
+        for(let r=162;r<505;r+=3.8) {
+          bc.beginPath();bc.arc(512,512,r,0,Math.PI*2);
+          bc.strokeStyle='#444';bc.lineWidth=1.05;bc.stroke();
+          bc.beginPath();bc.arc(512,512,r+1.3,0,Math.PI*2);
+          bc.strokeStyle='#b8b8b8';bc.lineWidth=0.7;bc.stroke();
+        }
+        const bump = new T.CanvasTexture(bumpCanvas);
+        bump.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+
+        function describeColor(name) {
+          const s=getVinylStyle(name);
+          const lower=String(name).toLowerCase();
+          const palette=[...s.matchAll(/#[0-9a-f]{3,8}\b/gi)].map(m=>m[0]);
+          const solid=s.match(/background-color:\s*(#[0-9a-f]{6})/i)?.[1];
+          const silver=/серебр|silver/.test(lower);
+          const gold=/золот|gold/.test(lower);
+          const translucent=/прозрач|clear|smoke|дымчат|black ice/.test(lower);
+          const special=/splatter|брызг|мрамор|marble|swirl|вихр|tri.color|трёхцвет|half|две половин|rainbow|радуж|galaxy|галактик|glitter|блёст|sunburst|лучи|color in color|zoetrope|picture|pearlescent|перламутр/.test(lower);
+          const base=silver?'#c0c5ce':gold?'#e6a824':solid||(palette[1]||palette[0]||'#b9c1c9');
+          return {base,palette,silver,gold,translucent,special,lower};
+        }
+
+        function makeSurface(spec) {
+          const canvas=document.createElement('canvas');
+          canvas.width=canvas.height=1024;
+          const c=canvas.getContext('2d');
+          const {base,palette,lower,special}=spec;
+          const cx=512,cy=512;
+          c.fillStyle=base;c.fillRect(0,0,1024,1024);
+          if(special && palette.length>1) {
+            if(/splatter|брызг|glitter|блёст/.test(lower)){
+              // Repeatable visual texture, so the same pressing always looks the same.
+              let seed=8731;
+              const rnd=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
+              for(let i=0;i<180;i++){
+                c.fillStyle=palette[i%palette.length];
+                c.beginPath();c.arc(rnd()*1024,rnd()*1024,1+rnd()*24,0,Math.PI*2);c.fill();
+              }
+            } else if(/half|две половин/.test(lower)) {
+              c.fillStyle=palette[0];c.fillRect(0,0,512,1024);
+              c.fillStyle=palette[1];c.fillRect(512,0,512,1024);
+            } else if(/мрамор|marble|swirl|вихр|galaxy/.test(lower)) {
+              for(let i=0;i<34;i++){
+                c.beginPath();c.moveTo(-50,i*38-130);
+                c.bezierCurveTo(320,i*24-270,710,i*45+240,1100,i*38-130);
+                c.strokeStyle=palette[i%palette.length];c.lineWidth=12+(i%6)*5;
+                c.globalAlpha=0.50;c.stroke();
+              }
+              c.globalAlpha=1;
+            } else if(typeof c.createConicGradient==='function') {
+              const g=c.createConicGradient(0,cx,cy);
+              palette.forEach((v,i)=>g.addColorStop(i/(palette.length-1),v));
+              c.fillStyle=g;c.fillRect(0,0,1024,1024);
+            }
+          }
+          // Microgrooves and banded tracks, not a flat CSS color.
+          for(let r=162;r<506;r+=3.8){
+            c.beginPath();c.arc(cx,cy,r,0,Math.PI*2);
+            c.strokeStyle='rgba(0,0,0,.24)';c.lineWidth=1.1;c.stroke();
+            c.beginPath();c.arc(cx,cy,r+1.4,0,Math.PI*2);
+            c.strokeStyle='rgba(255,255,255,.09)';c.lineWidth=.85;c.stroke();
+          }
+          for(const r of [176,239,306,380,454,501]){
+            c.beginPath();c.arc(cx,cy,r,0,Math.PI*2);
+            c.strokeStyle='rgba(0,0,0,.28)';c.lineWidth=2.3;c.stroke();
+          }
+          // A neutral paper center label and a real spindle hole in the mesh.
+          const label=c.createRadialGradient(460,435,10,512,512,156);
+          label.addColorStop(0,'#e1d7bc');label.addColorStop(1,'#a99a78');
+          c.beginPath();c.arc(cx,cy,150,0,Math.PI*2);c.fillStyle=label;c.fill();
+          c.strokeStyle='rgba(47,37,23,.32)';c.lineWidth=3;c.stroke();
+          for(const r of [137,126,37]){
+            c.beginPath();c.arc(cx,cy,r,0,Math.PI*2);c.strokeStyle='rgba(62,48,31,.27)';c.lineWidth=2;c.stroke();
+          }
+          const texture=new T.CanvasTexture(canvas);
+          texture.colorSpace=T.SRGBColorSpace;
+          texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+          return texture;
+        }
+
+        const cache=new Map();
+        function renderVinyl(name) {
+          const id=String(name).trim().toLowerCase();
+          if(cache.has(id)) return cache.get(id);
+          const spec=describeColor(name);
+          const tex=makeSurface(spec);
+          const opacity=spec.translucent?0.68:1;
+          const hex=spec.base;
+          const rgb=hex.length===4||hex.length===5
+            ? '#'+hex.slice(1,4).split('').map(v=>v+v).join('')
+            : hex.slice(0,7);
+          const bodyMat=new T.MeshStandardMaterial({color:new T.Color(rgb),roughness:.27,metalness:(spec.gold||spec.silver)?0.48:0.12,transparent:spec.translucent,opacity});
+          const faceMat=new T.MeshStandardMaterial({map:tex,bumpMap:bump,bumpScale:.023,roughness:.32,metalness:(spec.gold||spec.silver)?0.38:0.10,transparent:spec.translucent,opacity});
+          const rimMat=new T.MeshStandardMaterial({color:new T.Color(rgb),roughness:.22,metalness:.32,transparent:spec.translucent,opacity});
+          const body=new T.Mesh(bodyGeo,bodyMat);
+          const face=new T.Mesh(surfaceGeo,faceMat);
+          face.position.z=.0275;
+          const rim=new T.Mesh(rimGeo,rimMat);rim.position.z=.023;
+          model.add(body,face,rim);
+          let url;
+          try {
+            renderer.render(scene,camera);
+            url=renderer.domElement.toDataURL('image/png');
+          } finally {
+            model.remove(body,face,rim);
+            bodyMat.dispose();faceMat.dispose();rimMat.dispose();tex.dispose();
+          }
+          if(cache.size>=100)cache.delete(cache.keys().next().value);
+          cache.set(id,url);
+          return url;
+        }
+
+        const selector='.vinyl-artwork .vinyl-disc[data-vinyl-3d]';
+        const registered=new WeakSet();
+        const queue=[];
+        let scheduled=false;
+        function enqueue(el) {
+          queue.push(el);
+          if(!scheduled){scheduled=true;requestAnimationFrame(processQueue);}
+        }
+        function processQueue() {
+          scheduled=false;
+          // One material render per frame, rather than blocking a large catalogue.
+          const el=queue.shift();
+          if(el?.isConnected){
+            try {
+              const img=document.createElement('img');
+              img.className='vinyl-3d-image';
+              img.alt='';img.setAttribute('aria-hidden','true');
+              img.onload=()=>{
+                if(el.isConnected){el.classList.add('vinyl-3d-ready');el.dataset.renderer='three';}
+              };
+              img.onerror=()=>img.remove();
+              el.appendChild(img);
+              img.src=renderVinyl(el.getAttribute('data-vinyl-3d'));
+            }catch(error){console.info('Unable to render a 3D vinyl model.',error);}
+          }
+          if(queue.length){scheduled=true;requestAnimationFrame(processQueue);}
+        }
+        const observer=typeof IntersectionObserver==='function'
+          ? new IntersectionObserver(entries=>{
+              for(const entry of entries) if(entry.isIntersecting){
+                observer.unobserve(entry.target);enqueue(entry.target);
+              }
+            },{rootMargin:'220px'})
+          : null;
+        function register(el){
+          if(registered.has(el))return;
+          registered.add(el);
+          if(observer)observer.observe(el);else enqueue(el);
+        }
+        function scan(root){
+          if(root.nodeType===1 && root.matches(selector))register(root);
+          root.querySelectorAll?.(selector).forEach(register);
+        }
+        scan(document);
+        new MutationObserver(changes=>{
+          for(const change of changes)for(const node of change.addedNodes)scan(node);
+        }).observe(document.body,{childList:true,subtree:true});
+      }
+
       loadRecords();
       updateAuthUI();
       bindEvents();
       render();
       initFirebase();
+      startVinyl3D().catch(error=>console.info("3D vinyl fallback:",error));
     })();
   </script>
 </body>
