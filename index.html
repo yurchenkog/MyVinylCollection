@@ -54,8 +54,64 @@
         transparent 255deg
       );
     }
-    .record-card:hover .card-vinyl {
-      transform: translateX(22%);
+    /* Fixed 1:1 artwork. The percentage padding fallback also works
+       in mobile WebViews without reliable aspect-ratio support. */
+    .vinyl-artwork {
+      position: relative;
+      width: 100%;
+      min-width: 0;
+      isolation: isolate;
+    }
+    .vinyl-artwork .record-cover {
+      position: relative;
+      z-index: 10;
+      width: 86%;
+      height: auto;
+      overflow: hidden;
+      background: #0b0b0f;
+    }
+    .vinyl-artwork .record-cover::before {
+      content: '';
+      display: block;
+      padding-top: 100%;
+    }
+    .vinyl-artwork .record-cover > img,
+    .vinyl-artwork .record-cover > div {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .vinyl-artwork .record-cover > img {
+      display: block;
+      object-fit: contain;
+      object-position: center;
+    }
+    .vinyl-artwork .vinyl-disc {
+      position: absolute;
+      top: 50%;
+      right: 6%;
+      bottom: auto;
+      width: 82%;
+      height: 0;
+      padding-top: 82%;
+      border-radius: 50%;
+      transform: translateY(-50%);
+    }
+    .vinyl-artwork .vinyl-label {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 33.333%;
+      height: 33.333%;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+    }
+    .record-card { min-width: 0; }
+    @media (hover: hover) {
+      .record-card:hover .card-vinyl {
+        transform: translate(7%, -50%);
+      }
     }
 
     /* Анимация диска в окне подробного просмотра */
@@ -66,8 +122,8 @@
       animation: spinSlow 11s linear infinite;
     }
     @keyframes slideOutVinyl {
-      from { transform: translateX(-14%); }
-      to { transform: translateX(18%); }
+      from { transform: translate(-14%, -50%); }
+      to { transform: translate(7%, -50%); }
     }
     @keyframes spinSlow {
       from { transform: rotate(0deg); }
@@ -608,7 +664,7 @@
         const title = rec.title || '';
         const artist = rec.artist || '';
         if (rec.cover) {
-          return `<img src="${escapeHtml(rec.cover)}" alt="${escapeHtml(title)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" class="w-full h-full object-cover" />
+          return `<img src="${escapeHtml(rec.cover)}" alt="${escapeHtml(title)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" class="w-full h-full object-contain" />
             <div style="display:none" class="w-full h-full bg-gradient-to-br ${coverGradient(artist + title)} p-4 flex-col justify-between">
               <span class="text-[10px] uppercase tracking-widest text-white/70 truncate">${escapeHtml(rec.genre || 'Vinyl')}</span>
               <div>
@@ -963,14 +1019,14 @@
             const tracksCount = parseTracklistLines(r.tracklist).length;
             return `
               <article data-open="${escapeHtml(r.id)}" class="record-card group cursor-pointer rounded-2xl bg-vinyl-surface border border-vinyl-border hover:border-amber-500/40 p-4 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/50 flex flex-col overflow-hidden">
-                <div class="relative aspect-square w-full mb-4 pr-7">
-                  <div class="card-vinyl absolute top-2 bottom-2 right-2 aspect-square rounded-full vinyl-disc flex items-center justify-center" style="${getVinylStyle(r.color)}">
+                <div class="vinyl-artwork mb-4">
+                  <div class="card-vinyl vinyl-disc" style="${getVinylStyle(r.color)}">
                     <div class="absolute inset-0 rounded-full vinyl-sheen"></div>
-                    <div class="w-1/3 h-1/3 rounded-full bg-gradient-to-br from-amber-300 to-amber-600 flex items-center justify-center">
+                    <div class="vinyl-label bg-gradient-to-br from-amber-300 to-amber-600 flex items-center justify-center">
                       <div class="w-2 h-2 rounded-full bg-vinyl-bg"></div>
                     </div>
                   </div>
-                  <div class="relative z-10 w-full h-full rounded-xl overflow-hidden shadow-lg shadow-black/60 border border-white/10">
+                  <div class="record-cover rounded-xl shadow-lg shadow-black/60 border border-white/10">
                     ${coverHTML(r)}
                     <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/70 backdrop-blur text-[10px] font-semibold text-amber-300 border border-amber-400/20">${discs}×LP</span>
                     ${r.favorite ? '<span class="absolute top-2 right-2 text-rose-400 drop-shadow text-sm">★</span>' : ''}
@@ -1043,14 +1099,14 @@
         $('detailContent').innerHTML = `
           <button type="button" data-close="detailModal" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-vinyl-card hover:bg-zinc-800 text-zinc-300 hover:text-white flex items-center justify-center z-20">✕</button>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-            <div class="relative aspect-square max-w-[290px] w-full mx-auto pr-10">
-              <div class="detail-vinyl-wrap absolute top-3 bottom-3 right-2 aspect-square rounded-full vinyl-disc flex items-center justify-center" style="${getVinylStyle(r.color)}">
+            <div class="vinyl-artwork max-w-[290px] mx-auto">
+              <div class="detail-vinyl-wrap vinyl-disc" style="${getVinylStyle(r.color)}">
                 <div class="detail-vinyl-spin absolute inset-0 rounded-full vinyl-sheen"></div>
-                <div class="w-1/3 h-1/3 rounded-full bg-gradient-to-br from-amber-300 to-amber-600 flex items-center justify-center">
+                <div class="vinyl-label bg-gradient-to-br from-amber-300 to-amber-600 flex items-center justify-center">
                   <div class="w-2.5 h-2.5 rounded-full bg-vinyl-bg"></div>
                 </div>
               </div>
-              <div class="relative z-10 w-full h-full rounded-2xl overflow-hidden shadow-2xl border border-white/10">
+              <div class="record-cover rounded-2xl shadow-2xl border border-white/10">
                 ${coverHTML(r)}
               </div>
             </div>
@@ -1290,7 +1346,7 @@
           resBox.innerHTML = items.map((it, i) => `
             <div class="flex items-center gap-3 p-3 rounded-2xl bg-vinyl-card border border-vinyl-border">
               <div class="w-14 h-14 rounded-xl overflow-hidden bg-zinc-800 shrink-0 flex items-center justify-center text-xl">
-                ${it.cover ? `<img src="${escapeHtml(it.cover)}" alt="" class="w-full h-full object-cover" />` : '💿'}
+                ${it.cover ? `<img src="${escapeHtml(it.cover)}" alt="" class="w-full h-full object-contain" />` : '💿'}
               </div>
               <div class="flex-1 min-w-0">
                 <div class="font-semibold text-sm text-white truncate">${escapeHtml(it.title)}</div>
