@@ -191,7 +191,7 @@
       z-index: 101;
       pointer-events: none;
     }
-    /* All cards reserve the same Spotify attribution row. */
+    /* Shared row for music services: no new vertical space in the grid. */
     .record-card .record-source-row {
       display: flex;
       align-items: center;
@@ -201,6 +201,7 @@
       flex: 0 0 24px;
       margin-bottom: 4px;
       min-width: 0;
+      container-type: inline-size;
     }
     .record-card .record-source-row [data-spotify-link] {
       min-width: 0;
@@ -215,7 +216,22 @@
       object-fit: contain;
       flex-shrink: 0;
     }
-    .record-card .record-source-slot { min-width: 0; overflow: hidden; }
+    .music-link-group { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 12px; }
+    .record-card .record-source-slot {
+      display: flex;
+      align-items: center;
+      flex-wrap: nowrap;
+      gap: 10px;
+      min-width: 0;
+      width: 100%;
+      height: 24px;
+      white-space: nowrap;
+    }
+    .record-card .record-source-slot [data-yandex-link] { flex-shrink: 0; }
+    @container (max-width: 240px) {
+      .record-card .record-source-slot [data-spotify-link] > span { display: none; }
+      .record-card .record-source-slot { gap: 8px; }
+    }
 
     @media (hover: hover) {
       .record-card:hover .card-vinyl, .record-card:focus-within .card-vinyl {
@@ -1514,7 +1530,7 @@
                   </div>
                 </div>
                 <div class="record-source-row">
-                  <div class="record-source-slot">${spotifyAttribution(spotifyPage)}</div>
+                  <div class="record-source-slot">${spotifyAttribution(spotifyPage)}${yandexAttribution(r)}</div>
                 </div>
                 <h3 class="font-bold text-white truncate text-sm">${escapeHtml(r.title)}</h3>
                 <p class="text-xs text-zinc-400 truncate mt-0.5">${escapeHtml(r.artist)} · ${escapeHtml(r.year || '—')}</p>
@@ -1539,7 +1555,7 @@
                     <div class="min-w-0">
                       <div class="font-semibold text-white truncate">${escapeHtml(r.title)}</div>
                       <div class="text-xs text-zinc-400 truncate">${escapeHtml(r.artist)}</div>
-                      ${spotifyAttribution(spotifyPageFromCover(r.cover))}
+                      <div class="music-link-group">${spotifyAttribution(spotifyPageFromCover(r.cover))}${yandexAttribution(r)}</div>
                     </div>
                   </div>
                 </td>
@@ -1629,7 +1645,7 @@
                 </div>
                 <h2 class="text-2xl font-bold text-white mt-1 leading-tight">${escapeHtml(r.title)}</h2>
                 <p class="text-base text-zinc-300 mt-0.5">${escapeHtml(r.artist)}</p>
-                ${spotifyAttribution(spotifyPageFromCover(r.cover))}
+                <div class="music-link-group">${spotifyAttribution(spotifyPageFromCover(r.cover))}${yandexAttribution(r)}</div>
                 ${r.rating ? `<div class="mt-2 flex items-center gap-2">${renderStarsHTML(r.rating, 'text-base')}<span class="text-xs text-zinc-400">${r.rating} / 5</span></div>` : ''}
               </div>
 
@@ -1760,6 +1776,18 @@
       function spotifyAttribution(page) {
         if(!page || !/^https:\/\/open\.spotify\.com\/album\/[A-Za-z0-9]{22}$/.test(page))return '';
         return `<a href="${escapeHtml(page)}" target="_blank" rel="noopener noreferrer" data-spotify-link class="inline-flex items-center gap-1.5 text-[11px] text-emerald-400 hover:underline" aria-label="Открыть альбом в Spotify"><img src="${SPOTIFY_LOGO}" alt="Spotify" width="72" height="20" class="w-[72px] h-auto object-contain" loading="lazy" decoding="async" referrerpolicy="no-referrer" /><span>Открыть</span></a>`;
+      }
+      // No Yandex API credentials or unofficial endpoints: open the album
+      // search on the music service using the vinyl record's own metadata.
+      const YANDEX_MUSIC_ICON = 'https://upload.wikimedia.org/wikipedia/commons/f/fa/Yandex_Music_icon_2023.svg';
+      function yandexSearchURL(record) {
+        const query=[record?.artist,record?.title].map(v=>String(v||'').trim()).filter(Boolean).join(' ');
+        return query?'https://music.yandex.ru/search?'+new URLSearchParams({text:query,type:'albums'}):'';
+      }
+      function yandexAttribution(record) {
+        const url=yandexSearchURL(record);
+        if(!url)return '';
+        return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" data-yandex-link class="inline-flex items-center gap-1 text-[11px] font-medium text-amber-300 hover:underline whitespace-nowrap" title="Найти альбом в Яндекс Музыке" aria-label="Найти альбом в Яндекс Музыке"><img src="${YANDEX_MUSIC_ICON}" alt="" width="18" height="18" class="w-[18px] h-[18px] shrink-0 object-contain" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display='none'" /><span>Яндекс Музыка</span></a>`;
       }
       function spotifyTokenValue(raw) {
         return String(raw||'').trim().replace(/^Bearer\s+/i,'').trim();
@@ -2115,7 +2143,7 @@
         const epoch = coverFormEpoch, controller = new AbortController();
         coverSearchController = controller;
         $('coverPicker').classList.remove('hidden');
-        $('yandexCoverSearchLink').href='https://music.yandex.ru/search?'+new URLSearchParams({text:q.artist+' '+q.title});
+        $('yandexCoverSearchLink').href=yandexSearchURL(q);
         $('findCoverBtn').textContent = 'Повторить поиск';
         $('coverSearchStatus').textContent = 'Ищем лицевые обложки по изданиям…';
         const token = $('discogsTokenInput').value.trim();
@@ -2653,12 +2681,12 @@
         };
 
         $('gridView').addEventListener('click', (e) => {
-          if(e.target.closest('[data-spotify-link]'))return;
+          if(e.target.closest('[data-spotify-link],[data-yandex-link]'))return;
           const card = e.target.closest('[data-open]');
           if (card) openDetail(card.dataset.open);
         });
         $('tableBody').addEventListener('click', (e) => {
-          if(e.target.closest('[data-spotify-link]'))return;
+          if(e.target.closest('[data-spotify-link],[data-yandex-link]'))return;
           const row = e.target.closest('[data-open]');
           if (row) openDetail(row.dataset.open);
         });
