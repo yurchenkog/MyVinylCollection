@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru" class="dark">
 <head>
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Моя винилотека — Каталог виниловых пластинок</title>
@@ -480,12 +481,31 @@
             <button id="findCoverBtn" type="button" class="px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 hover:bg-amber-500/25 text-xs font-semibold transition">Найти обложки</button>
           </div>
           <details class="mt-2 rounded-xl border border-vinyl-border px-3 py-2">
-            <summary class="cursor-pointer text-xs text-zinc-300">Источник Spotify · токен доступа</summary>
+            <summary class="cursor-pointer text-xs text-zinc-300">Источник Spotify · подключение</summary>
+            <div class="mt-3 space-y-2">
+              <label for="spotifyClientId" class="block text-xs text-zinc-400">Client ID приложения Spotify</label>
+              <input id="spotifyClientId" type="text" autocomplete="off" spellcheck="false" placeholder="Client ID" class="w-full px-3 py-2 rounded-lg bg-vinyl-card border border-vinyl-border text-xs text-white">
+              <label for="spotifyRedirectURI" class="block text-xs text-zinc-400">Redirect URI — добавьте в настройках приложения Spotify</label>
+              <div class="flex gap-2">
+                <input id="spotifyRedirectURI" type="text" readonly class="min-w-0 flex-1 px-3 py-2 rounded-lg bg-vinyl-card border border-vinyl-border text-xs text-zinc-300">
+                <button id="spotifyCopyRedirectBtn" type="button" class="px-3 py-2 rounded-lg bg-vinyl-card border border-vinyl-border text-xs text-zinc-300">Копировать</button>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button id="spotifyAuthorizeBtn" type="button" class="px-3 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-semibold">Войти в Spotify</button>
+                <button id="spotifyDisconnectBtn" type="button" class="px-3 py-2 rounded-lg bg-vinyl-card border border-vinyl-border text-xs text-zinc-300 disabled:opacity-40">Отключить</button>
+              </div>
+              <p id="spotifyOAuthStatus" role="status" aria-live="polite" class="text-xs text-zinc-400">Spotify не подключён</p>
+              <p class="text-[11px] text-zinc-500">Client Secret не нужен. Авторизация сохраняется в этой вкладке при обновлении страницы; токен обновляется автоматически при поиске. Перед входом сохраните изменения формы.</p>
+              <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener noreferrer" class="text-xs text-emerald-400 hover:underline">Открыть Spotify Developer Dashboard ↗</a>
+            </div>
+            <details class="mt-3 border-t border-vinyl-border pt-2">
+              <summary class="cursor-pointer text-xs text-zinc-400">Ручной Access Token (запасной вариант)</summary>
             <div class="mt-2 flex gap-2">
               <input id="spotifyCoverToken" type="password" autocomplete="off" spellcheck="false" placeholder="Access Token (Bearer)" aria-label="Токен доступа Spotify" class="min-w-0 flex-1 px-3 py-2 rounded-lg bg-vinyl-card border border-vinyl-border text-xs text-white" />
               <button id="spotifyClearToken" type="button" class="px-3 py-2 rounded-lg bg-vinyl-card border border-vinyl-border text-xs text-zinc-300">Очистить</button>
             </div>
-            <p class="mt-1 text-[11px] text-zinc-500">Токен хранится только до обновления страницы или выхода редактора. Не отправляется в Firebase.</p>
+            <p class="mt-1 text-[11px] text-zinc-500">Ручной токен не сохраняется при перезагрузке. Ни один токен не отправляется в Firebase.</p>
+            </details>
           </details>
           <div id="fCoverAttribution" class="mt-1"></div>
           <div id="coverPicker" class="hidden mt-3 rounded-xl border border-vinyl-border p-3 space-y-3">
@@ -1282,8 +1302,10 @@
           firebaseModules = { authMod, fsMod, colRef };
           cloudEnabled = true;
           unsubscribeAuth = authMod.onAuthStateChanged(cloudAuth, (user) => {
+            const wasOwner=isOwner;
             cloudUser = user || null;
             isOwner = isOwnerUser(user);
+            if(wasOwner&&!isOwner){spotifyClearOAuth();$('spotifyCoverToken').value='';resetCoverPicker();}
             updateAuthUI();
             // При изменении авторизации заново открываем ранее отклонённую подписку.
             if (cloudState === 'error') startCloudListener();
@@ -1641,6 +1663,168 @@
       function spotifyTokenValue(raw) {
         return String(raw||'').trim().replace(/^Bearer\s+/i,'').trim();
       }
+      // Spotify browser-only OAuth with PKCE. No Client Secret; tokens remain
+      // in the current tab's sessionStorage and are never written to Firebase.
+      const SPOTIFY_OAUTH_PREFIX = 'vinyl.spotify.pkce.v1:'+location.pathname+':';
+      const SPOTIFY_CLIENT_KEY = SPOTIFY_OAUTH_PREFIX+'client';
+      const SPOTIFY_PENDING_KEY = SPOTIFY_OAUTH_PREFIX+'pending';
+      const SPOTIFY_SESSION_KEY = SPOTIFY_OAUTH_PREFIX+'session';
+      let spotifyRefreshInFlight=null, spotifyAuthGeneration=0, spotifyAuthBusy=false;
+      function spotifyValidClientId(value) {return /^[a-f0-9]{32}$/i.test(String(value||'').trim());}
+      function spotifyRedirectURI() {
+        const u=new URL(location.href);
+        if(u.protocol!=='https:' && !(u.protocol==='http:'&&['127.0.0.1','[::1]'].includes(u.hostname)))return '';
+        u.search='';u.hash='';
+        return u.href;
+      }
+      function spotifySessionRead(key) {
+        try{return JSON.parse(sessionStorage.getItem(key)||'null');}catch(_){return null;}
+      }
+      function spotifySessionWrite(key,value) {
+        try{sessionStorage.setItem(key,JSON.stringify(value));return true;}catch(_){return false;}
+      }
+      function spotifySessionRemove(key) {try{sessionStorage.removeItem(key);}catch(_){}}
+      function spotifyStoredClientId() {
+        try{const id=localStorage.getItem(SPOTIFY_CLIENT_KEY)||'';return spotifyValidClientId(id)?id:'';}catch(_){return '';}
+      }
+      function spotifyGetSession() {
+        const s=spotifySessionRead(SPOTIFY_SESSION_KEY);
+        return s && spotifyValidClientId(s.clientId) && typeof s.accessToken==='string' && typeof s.refreshToken==='string' && s.refreshToken && Number.isFinite(s.expiresAt)?s:null;
+      }
+      function spotifyClearOAuth(message='Spotify отключён в этой вкладке.') {
+        spotifyAuthGeneration++;
+        spotifyAuthBusy=false;
+        spotifyRefreshInFlight=null;
+        spotifySessionRemove(SPOTIFY_SESSION_KEY);
+        spotifySessionRemove(SPOTIFY_PENDING_KEY);
+        spotifyOAuthUI(message);
+      }
+      function spotifyOAuthUI(message) {
+        const session=spotifyGetSession();
+        $('spotifyOAuthStatus').textContent=message!==undefined?message:spotifyAuthBusy?'Подключение Spotify…':session?'Spotify подключён · токен обновляется автоматически':'Spotify не подключён';
+        $('spotifyAuthorizeBtn').disabled=spotifyAuthBusy;
+        $('spotifyDisconnectBtn').disabled=!session&&!spotifyAuthBusy;
+        const redirect=spotifyRedirectURI();
+        $('spotifyRedirectURI').value=redirect||'Откройте каталог через HTTPS';
+        $('spotifyCopyRedirectBtn').disabled=!redirect;
+      }
+      function spotifyBase64Url(bytes) {
+        return btoa(String.fromCharCode(...bytes)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
+      }
+      function spotifyRandom(size) {return spotifyBase64Url(crypto.getRandomValues(new Uint8Array(size)));}
+      async function spotifyPKCEChallenge(verifier) {
+        return spotifyBase64Url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
+      }
+      async function spotifyBeginOAuth() {
+        if(!requireWriteAccess() || spotifyAuthBusy)return;
+        const clientId=$('spotifyClientId').value.trim(),redirect=spotifyRedirectURI();
+        if(!spotifyValidClientId(clientId)){spotifyOAuthUI('Введите Client ID из Spotify Developer Dashboard (32 шестнадцатеричных символа).');return;}
+        if(!redirect||!globalThis.crypto?.subtle){spotifyOAuthUI('Для безопасного входа откройте сайт через HTTPS.');return;}
+        if(!confirm('Spotify откроется в этой вкладке. Несохранённые изменения формы будут потеряны. Продолжить?'))return;
+        const generation=++spotifyAuthGeneration;
+        spotifyAuthBusy=true;spotifyOAuthUI();
+        try{
+          const verifier=spotifyRandom(64),state='vinyl-spotify-'+spotifyRandom(32);
+          const challenge=await spotifyPKCEChallenge(verifier);
+          if(generation!==spotifyAuthGeneration)return;
+          if(!spotifySessionWrite(SPOTIFY_PENDING_KEY,{state,verifier,clientId,redirect,createdAt:Date.now()}))throw new Error('storage');
+          try{localStorage.setItem(SPOTIFY_CLIENT_KEY,clientId);}catch(_){}
+          const params=new URLSearchParams({client_id:clientId,response_type:'code',redirect_uri:redirect,state,code_challenge_method:'S256',code_challenge:challenge});
+          // No scopes requested: only the public catalog is needed.
+          location.assign('https://accounts.spotify.com/authorize?'+params);
+        }catch(_){if(generation===spotifyAuthGeneration){spotifySessionRemove(SPOTIFY_PENDING_KEY);spotifyAuthBusy=false;spotifyOAuthUI('Не удалось начать вход. Проверьте HTTPS и разрешение браузера на хранение данных вкладки.');}}
+      }
+      async function spotifyOAuthTokenRequest(params) {
+        const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+        try{
+          const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(params),credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
+          let data={};try{data=await r.json();}catch(_){}
+          if(!r.ok){
+            const error=new Error('Spotify OAuth HTTP '+r.status);
+            error.spotifyCode=typeof data.error==='string'?data.error:'';
+            throw error;
+          }
+          if(!data.access_token||typeof data.access_token!=='string'||!Number.isFinite(Number(data.expires_in))||Number(data.expires_in)<=0)throw new Error('Некорректный ответ Spotify');
+          return data;
+        }finally{clearTimeout(timer);}
+      }
+      function spotifySaveSession(clientId,response,previousRefresh='') {
+        const refresh=response.refresh_token||previousRefresh;
+        if(!refresh||typeof refresh!=='string')throw new Error('Spotify не выдал refresh token');
+        const session={clientId,accessToken:response.access_token,refreshToken:refresh,expiresAt:Date.now()+Number(response.expires_in)*1000};
+        if(!spotifySessionWrite(SPOTIFY_SESSION_KEY,session))throw new Error('Не удалось сохранить сессию в браузере');
+        return session;
+      }
+      async function spotifyHandleCallback() {
+        const u=new URL(location.href),state=u.searchParams.get('state'),code=u.searchParams.get('code'),error=u.searchParams.get('error');
+        const pending=spotifySessionRead(SPOTIFY_PENDING_KEY);
+        if(!state?.startsWith('vinyl-spotify-') && !(pending&&(code||error)))return false;
+        // Consume once and strip OAuth codes from the address bar before any API call.
+        spotifySessionRemove(SPOTIFY_PENDING_KEY);
+        for(const param of ['code','state','error','error_description'])u.searchParams.delete(param);
+        try{history.replaceState(null,'',u.href);}catch(_){}
+        const valid=pending&&state===pending.state&&spotifyValidClientId(pending.clientId)&&typeof pending.verifier==='string'&&pending.redirect===spotifyRedirectURI()&&Date.now()-pending.createdAt>=0&&Date.now()-pending.createdAt<15*60000;
+        if(!valid){spotifyOAuthUI('Не удалось подтвердить ответ Spotify. Начните вход снова.');showToast('Spotify: проверка безопасности не пройдена','!');return false;}
+        if(error||!code){spotifyOAuthUI('Подключение Spotify отменено.');showToast('Подключение Spotify отменено','!');return false;}
+        const generation=++spotifyAuthGeneration;
+        spotifyAuthBusy=true;spotifyOAuthUI('Получаем токен Spotify…');
+        try{
+          const data=await spotifyOAuthTokenRequest({grant_type:'authorization_code',code,redirect_uri:pending.redirect,client_id:pending.clientId,code_verifier:pending.verifier});
+          if(generation!==spotifyAuthGeneration)return false;
+          spotifySaveSession(pending.clientId,data);
+          $('spotifyClientId').value=pending.clientId;
+          $('spotifyCoverToken').value='';
+          spotifyAuthBusy=false;
+          spotifyOAuthUI();
+          showToast('Spotify подключён. Можно искать обложки.');
+          return true;
+        }catch(_){
+          if(generation===spotifyAuthGeneration){spotifyAuthBusy=false;spotifyOAuthUI('Не удалось получить токен. Проверьте Client ID и Redirect URI в Spotify Dashboard.');showToast('Не удалось подключить Spotify','!');}
+          return false;
+        }
+      }
+      async function spotifyOAuthAccessToken(force=false,rejectedToken='') {
+        const session=spotifyGetSession();
+        if(!session)return '';
+        if(!force && session.expiresAt>Date.now()+90000)return session.accessToken;
+        if(force&&rejectedToken&&session.accessToken!==rejectedToken&&session.expiresAt>Date.now()+90000)return session.accessToken;
+        if(spotifyRefreshInFlight)return spotifyRefreshInFlight;
+        const generation=spotifyAuthGeneration;
+        const task=(async()=>{
+          try{
+            const data=await spotifyOAuthTokenRequest({grant_type:'refresh_token',refresh_token:session.refreshToken,client_id:session.clientId});
+            if(generation!==spotifyAuthGeneration)return '';
+            const updated=spotifySaveSession(session.clientId,data,session.refreshToken);
+            spotifyOAuthUI();
+            return updated.accessToken;
+          }catch(error){
+            if(generation===spotifyAuthGeneration){
+              if(error.spotifyCode==='invalid_grant'||error.spotifyCode==='invalid_client')spotifyClearOAuth('Срок разрешения Spotify истёк. Подключитесь снова.');
+              else spotifyOAuthUI('Не удалось обновить токен Spotify. Повторите поиск позже.');
+            }
+            throw new Error('Spotify — не удалось обновить токен');
+          }
+        })();
+        spotifyRefreshInFlight=task;
+        try{return await task;}finally{if(spotifyRefreshInFlight===task)spotifyRefreshInFlight=null;}
+      }
+      async function coverSpotifyAuthorized(q,signal,manualToken) {
+        let token='';
+        if(spotifyGetSession()){
+          try{token=await spotifyOAuthAccessToken();}catch(error){if(!manualToken)throw error;}
+        }
+        const usingOAuth=!!token;
+        token=token||manualToken;
+        if(!token||signal.aborted)return [];
+        try{return await coverSpotify(q,signal,token);}
+        catch(error){
+          if(!usingOAuth||String(error?.message)!=='HTTP 401'||signal.aborted)throw error;
+          const refreshed=await spotifyOAuthAccessToken(true,token);
+          if(!refreshed||signal.aborted)return [];
+          return coverSpotify(q,signal,refreshed);
+        }
+      }
+
       async function coverSpotify(q,signal,rawToken) {
         const token=spotifyTokenValue(rawToken);
         if(!token)return [];
@@ -1837,7 +2021,8 @@
         const tasks = [['MusicBrainz / CAA',coverMusicBrainz(q,controller.signal)]];
         if (token) tasks.push(['Discogs',coverDiscogs(q,controller.signal,token)]);
         const spotifyToken=spotifyTokenValue($('spotifyCoverToken').value);
-        if(spotifyToken)tasks.push(['Spotify',coverSpotify(q,controller.signal,spotifyToken)]);
+        const spotifyAvailable=!!spotifyToken||!!spotifyGetSession();
+        if(spotifyAvailable)tasks.push(['Spotify',coverSpotifyAuthorized(q,controller.signal,spotifyToken)]);
         let candidates=[], done=0, failed=[];
         const current = () => epoch===coverFormEpoch && !controller.signal.aborted;
         const draw = () => {
@@ -1847,7 +2032,7 @@
             (sorted.length?'Вариантов: '+sorted.length:done===tasks.length?'Подходящие доступные обложки не найдены.':'Проверяем изображения…')+
             (failed.length?' Не ответили: '+failed.join(', ')+'.':'')+
             (!token?' Discogs: токен не указан (в импорте релизов).':'')+
-            (!spotifyToken?' Spotify: введите токен доступа.':'');
+            (!spotifyAvailable?' Spotify: подключите аккаунт или введите токен доступа.':'');
           const candidateHTML = (c,i)=>`<div class="p-2 rounded-xl bg-vinyl-card border border-vinyl-border min-w-0 flex flex-col gap-1.5">
             <img src="${escapeHtml(c.url)}" alt="${escapeHtml(c.title||q.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="w-full aspect-square object-contain rounded-lg bg-zinc-900">
             ${c.source==='Spotify'?spotifyAttribution(c.page):`<a href="${escapeHtml(c.page)}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-amber-300 hover:underline">${escapeHtml(c.source)}</a>`}
@@ -1878,7 +2063,7 @@
           try { candidates.push(...await promise); } catch (error) {
             if(current()){
               const status=String(error?.message||'');
-              failed.push(name==='Spotify'?(status==='HTTP 401'?'Spotify — токен истёк или неверен':status==='HTTP 403'?'Spotify — доступ запрещён':status==='HTTP 429'?'Spotify — лимит запросов':status==='Токен Spotify имеет неверный формат'?'Spotify — неверный формат Access Token':'Spotify — не удалось подключиться'):name);
+              failed.push(name==='Spotify'?(status==='HTTP 401'?'Spotify — токен истёк или неверен':status==='HTTP 403'?'Spotify — доступ запрещён':status==='HTTP 429'?'Spotify — лимит запросов':status==='Spotify — не удалось обновить токен'?'Spotify — нужна повторная авторизация или повтор поиска':status==='Токен Spotify имеет неверный формат'?'Spotify — неверный формат Access Token':'Spotify — не удалось подключиться'):name);
             }
           }
           finally {done++;draw();}
@@ -2227,6 +2412,12 @@
         $('addBtn').onclick = () => openForm(null);
         $('findCoverBtn').onclick = findCoverVariants;
         $('spotifyCoverToken').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();findCoverVariants();}});
+        $('spotifyClientId').value=spotifyGetSession()?.clientId||spotifyStoredClientId();
+        spotifyOAuthUI();
+        $('spotifyAuthorizeBtn').onclick=spotifyBeginOAuth;
+        $('spotifyDisconnectBtn').onclick=()=>{spotifyClearOAuth();$('spotifyCoverToken').value='';resetCoverPicker();showToast('Spotify отключён');};
+        $('spotifyCopyRedirectBtn').onclick=async()=>{const redirect=spotifyRedirectURI();if(!redirect)return;try{await navigator.clipboard.writeText(redirect);showToast('Redirect URI скопирован');}catch(_){$('spotifyRedirectURI').select();showToast('Скопируйте Redirect URI вручную','!');}};
+        $('spotifyClientId').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();spotifyBeginOAuth();}});
         $('spotifyClearToken').onclick=()=>{$('spotifyCoverToken').value='';resetCoverPicker();showToast('Токен Spotify удалён');};
         $('fCover').addEventListener('input',updateCoverPreview);
         $('retrySyncBtn').onclick = refreshCatalog;
@@ -2281,6 +2472,7 @@
             try {
               await authMod.signOut(cloudAuth);
               $('spotifyCoverToken').value='';
+              spotifyClearOAuth();
               closeModal('formModal');
               closeModal('confirmModal');
               closeModal('importModal');
@@ -2316,6 +2508,7 @@
             if (!isOwnerUser(cred.user)) {
               await authMod.signOut(cloudAuth);
               $('spotifyCoverToken').value='';
+              spotifyClearOAuth();
               throw new Error('У этой учётной записи нет прав редактора.');
             }
             success = true;
@@ -2740,6 +2933,7 @@
       loadRecords();
       updateAuthUI();
       bindEvents();
+      spotifyHandleCallback().catch(()=>spotifyOAuthUI('Не удалось обработать вход Spotify.'));
       render();
       initFirebase();
       try { startCoverCache(); } catch (error) {
