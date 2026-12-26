@@ -475,6 +475,14 @@
         <div>
           <label class="block text-xs font-medium text-zinc-400 mb-1.5">Обложка (URL)</label>
           <input id="fCover" type="url" placeholder="https://..." class="w-full px-3.5 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" />
+          <div class="flex items-center gap-3 mt-2">
+            <img id="fCoverPreview" class="hidden w-14 h-14 rounded-lg object-contain bg-vinyl-card border border-vinyl-border" alt="Текущая обложка" referrerpolicy="no-referrer" />
+            <button id="findCoverBtn" type="button" class="px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 hover:bg-amber-500/25 text-xs font-semibold transition">Найти обложки</button>
+          </div>
+          <div id="coverPicker" class="hidden mt-3 rounded-xl border border-vinyl-border p-3 space-y-3">
+            <p id="coverSearchStatus" role="status" aria-live="polite" class="text-xs text-zinc-400"></p>
+            <div id="coverCandidates" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+          </div>
         </div>
 
         <div>
@@ -1008,11 +1016,11 @@
         return palettes[hash % palettes.length];
       }
 
-      function coverHTML(rec) {
+      function coverHTML(rec, maxSize = 640) {
         const title = rec.title || '';
         const artist = rec.artist || '';
         if (rec.cover) {
-          return `<img src="${escapeHtml(rec.cover)}" alt="${escapeHtml(title)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" class="w-full h-full object-contain" />
+          return `<img ${coverCacheAllowed(rec.cover) && coverHttps(rec.cover) ? 'data-cover-original="'+escapeHtml(rec.cover)+'" data-cover-size="'+maxSize+'"' : 'src="'+escapeHtml(rec.cover)+'"'} alt="${escapeHtml(title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" class="w-full h-full object-contain" />
             <div style="display:none" class="w-full h-full bg-gradient-to-br ${coverGradient(artist + title)} p-4 flex-col justify-between">
               <span class="text-[10px] uppercase tracking-widest text-white/70 truncate">${escapeHtml(rec.genre || 'Vinyl')}</span>
               <div>
@@ -1118,7 +1126,7 @@
         $('exportLegacyBtn').classList.toggle('hidden', !legacyRecords.length);
         $('seedCloudBtn').classList.toggle('hidden', !legacyRecords.length || !isOwner);
         const disabled = !canWrite() || isWriting;
-        for (const id of ['addBtn', 'seedCloudBtn', 'importJsonInput', 'openImportSourcesBtn', 'confirmDeleteBtn', 'detailEditBtn', 'detailDeleteBtn']) {
+        for (const id of ['addBtn', 'seedCloudBtn', 'importJsonInput', 'openImportSourcesBtn', 'confirmDeleteBtn', 'detailEditBtn', 'detailDeleteBtn', 'detailCoverBtn', 'findCoverBtn']) {
           if ($(id)) $(id).disabled = disabled;
         }
         const submit = $('recordForm').querySelector('[type="submit"]');
@@ -1418,7 +1426,7 @@
               <tr data-open="${escapeHtml(r.id)}" class="cursor-pointer hover:bg-vinyl-card/70 transition">
                 <td class="py-2.5 px-4">
                   <div class="flex items-center gap-3 min-w-[200px]">
-                    <div class="w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-white/10">${coverHTML(r)}</div>
+                    <div class="w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-white/10">${coverHTML(r, 160)}</div>
                     <div class="min-w-0">
                       <div class="font-semibold text-white truncate">${escapeHtml(r.title)}</div>
                       <div class="text-xs text-zinc-400 truncate">${escapeHtml(r.artist)}</div>
@@ -1454,6 +1462,7 @@
           $('authError').classList.add('hidden');
         }
         if (id === 'detailModal') detailId = null;
+        if (id === 'formModal') resetCoverPicker();
       }
 
       function openDetail(id) {
@@ -1469,7 +1478,7 @@
             <div class="vinyl-artwork ${discCount(r.discs) > 1 ? 'multi-disc' : ''} max-w-[290px] mx-auto" style="${artworkStyle(r)}">
               ${discMarkup(r, true)}
               <div class="record-cover rounded-2xl shadow-2xl border border-white/10">
-                ${coverHTML(r)}
+                ${coverHTML(r, 1440)}
               </div>
             </div>
 
@@ -1512,6 +1521,7 @@
 
               <div class="flex flex-wrap gap-2 pt-2 owner-only ${isOwner ? '' : 'hidden'}">
                 <button type="button" id="detailEditBtn" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs transition">Редактировать</button>
+                <button type="button" id="detailCoverBtn" class="px-4 py-2 rounded-xl bg-vinyl-card hover:bg-zinc-800 border border-vinyl-border text-amber-300 font-semibold text-xs transition">Обновить обложку</button>
                 <button type="button" id="detailDeleteBtn" class="px-4 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-300 font-semibold text-xs transition">Удалить</button>
               </div>
             </div>
@@ -1525,6 +1535,13 @@
             openForm(records.find((item) => item.id === r.id) || r);
           };
         }
+        $('detailCoverBtn').onclick = () => {
+          if (!requireWriteAccess()) return;
+          closeModal('detailModal');
+          openForm(records.find(item=>item.id===r.id)||r);
+          findCoverVariants();
+          $('fCover').scrollIntoView({block:'center',behavior:'smooth'});
+        };
         const delBtn = $('detailDeleteBtn');
         if (delBtn) {
           delBtn.onclick = () => {
@@ -1558,12 +1575,321 @@
         $('fPrice').value = rec?.price || '';
         formDiscColors = getDiscColors(rec);
         renderDiscColorFields();
+        resetCoverPicker();
+        coverSeed = rec?.source && rec?.sourceId ? {source:rec.source,id:rec.sourceId,artist:rec.artist,title:rec.title} : null;
         $('fCover').value = rec?.cover || '';
+        updateCoverPreview();
         $('fTracklist').value = Array.isArray(rec?.tracklist) ? rec.tracklist.join('\n') : (rec?.tracklist || '');
         $('fNotes').value = rec?.notes || '';
         $('fFavorite').checked = !!rec?.favorite;
         setFormRating(rec?.rating || 0);
         openModal('formModal');
+      }
+
+      // Cover artwork: independent of release import, Firebase record schema and vinyl geometry.
+      const COVER_CACHE = 'vinyl-cover-webp-v1';
+      const COVER_CACHE_TTL = 7 * 86400000;
+      let coverSearchController = null, coverSeed = null, coverFormEpoch = 0;
+      const coverHttps = (value) => {
+        try {
+          const u = new URL(value);
+          return u.protocol === 'https:' && !u.username && !u.password ? u.href : '';
+        } catch (_) { return ''; }
+      };
+      const coverNorm = (v) => String(v ?? '').normalize('NFKC').toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, '');
+      const coverTextMatch = (a,b) => {
+        a = coverNorm(a); b = coverNorm(b);
+        return !!a && !!b && (a === b || (Math.min(a.length,b.length) >= 5 && (a.includes(b) || b.includes(a))));
+      };
+      function coverMatch(q, c) {
+        const artist = coverTextMatch(q.artist, c.artist), title = coverTextMatch(q.title,c.title);
+        const catno = !!coverNorm(q.catno) && coverNorm(q.catno) === coverNorm(c.catno);
+        const year = !!q.year && String(q.year) === String(c.year);
+        const country = coverTextMatch(q.country,c.country);
+        const label = coverTextMatch(q.label,c.label);
+        const vinyl = c.vinyl === true;
+        const exact = c.seed || (catno && artist && title && vinyl);
+        return { accepted: !!c.seed || (artist && title), exact: !!exact,
+          score: (c.seed ? 200 : 0) + (artist ? 25 : 0) + (title ? 35 : 0) + (catno ? 50 : 0) + (year ? 12 : 0) + (country ? 6 : 0) + (label ? 6 : 0) + (vinyl ? 15 : 0) };
+      }
+      const coverWait = ms => new Promise(resolve => setTimeout(resolve,ms));
+      async function coverJSON(url, signal, headers = {}) {
+        if (signal?.aborted) throw new DOMException('Отменено','AbortError');
+        const controller = new AbortController();
+        const abort = () => controller.abort();
+        signal?.addEventListener('abort',abort,{once:true});
+        const timer = setTimeout(abort,10000);
+        try {
+          const r = await fetch(url,{signal:controller.signal,headers,credentials:'omit'});
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return await r.json();
+        } finally { clearTimeout(timer); signal?.removeEventListener('abort',abort); }
+      }
+      function coverProbe(url, signal) {
+        return new Promise(resolve => {
+          url = coverHttps(url);
+          if (!url || signal?.aborted) return resolve(null);
+          const img = new Image();
+          let done = false;
+          const finish = result => {
+            if (done) return; done = true;
+            clearTimeout(timer); signal?.removeEventListener('abort',abort);
+            img.onload = img.onerror = null;
+            if (!result) img.removeAttribute('src');
+            resolve(result);
+          };
+          const abort = () => finish(null);
+          const timer = setTimeout(abort,7500);
+          signal?.addEventListener('abort',abort,{once:true});
+          img.onload = () => finish(img.naturalWidth && img.naturalHeight ? {url,width:img.naturalWidth,height:img.naturalHeight} : null);
+          img.onerror = abort;
+          img.referrerPolicy = 'no-referrer';
+          img.src = url;
+        });
+      }
+      function coverQuality(c) {
+        const min = Math.min(c.width,c.height), ratio = min/Math.max(c.width,c.height);
+        return min >= 600 && ratio >= .85 ? (min >= 1200 ? 2 : 1) : 0;
+      }
+      async function coverBestImage(urls, signal) {
+        let best = null;
+        for (const url of [...new Set(urls.map(coverHttps).filter(Boolean))]) {
+          if (signal?.aborted) break;
+          const img = await coverProbe(url,signal);
+          if (!img) continue;
+          if (!best || coverQuality(img) > coverQuality(best) || (coverQuality(img) === coverQuality(best) && Math.min(img.width,img.height) > Math.min(best.width,best.height))) best = img;
+          if (coverQuality(best) === 2) break;
+        }
+        return best;
+      }
+      function coverMBItem(x,q) {
+        return {source:'MusicBrainz / CAA',id:x.id,artist:(x['artist-credit']||[]).map(a=>a.name || a.artist?.name || '').join(' '),
+          title:x.title,year:String(x.date||'').slice(0,4),country:x.country,label:x['label-info']?.[0]?.label?.name,
+          catno:x['label-info']?.[0]?.['catalog-number'],vinyl:(x.media||[]).some(m=>/vinyl|\bLP\b/i.test(m.format||'')),
+          page:'https://musicbrainz.org/release/'+encodeURIComponent(x.id),seed:q.seed?.source==='musicbrainz'&&String(q.seed.id)===String(x.id)};
+      }
+      function coverDiscogsItem(x,q) {
+        const [artist,...parts] = String(x.title||'').split(' - ');
+        return {source:'Discogs',id:x.id,artist,title:parts.join(' - '),year:x.year,country:x.country,label:x.label?.[0],catno:x.catno,
+          vinyl:(x.format||[]).some(f=>/vinyl|\bLP\b/i.test(f)),seed:q.seed?.source==='discogs'&&String(q.seed.id)===String(x.id),
+          page:'https://www.discogs.com/release/'+encodeURIComponent(x.id),urls:[x.cover_image,x.thumb]};
+      }
+      function coverRank(q,items) {
+        return items.map(c=>({...c,match:coverMatch(q,c)})).filter(c=>c.match.accepted).sort((a,b)=>b.match.score-a.match.score);
+      }
+      async function coverMusicBrainz(q,signal) {
+        const quote = v => '"' + String(v).replace(/["\\]/g,'\\$&') + '"';
+        const base = 'release:'+quote(q.title)+' AND artist:'+quote(q.artist);
+        const url = query => 'https://musicbrainz.org/ws/2/release/?fmt=json&limit=18&query='+encodeURIComponent(query);
+        // Prefer catalog number, otherwise find the release across editions.
+        const first = await coverJSON(url(base+(q.catno?' AND catno:'+quote(q.catno):'')),signal);
+        let releases = first.releases || [];
+        if (q.catno && !releases.length && !signal.aborted) {
+          await coverWait(1100);
+          releases = (await coverJSON(url(base),signal)).releases || [];
+        }
+        let items = releases.filter(x=>x.id).map(x=>coverMBItem(x,q));
+        if (q.seed?.source==='musicbrainz' && /^[a-f0-9-]{36}$/i.test(q.seed.id) && !items.some(x=>x.id===q.seed.id))
+          items.unshift({...q,source:'MusicBrainz / CAA',id:q.seed.id,vinyl:false,seed:true,page:'https://musicbrainz.org/release/'+q.seed.id});
+        items = coverRank(q,items).slice(0,5);
+        // CAA front is an actual release image. Verify dimensions instead of
+        // assuming the requested thumbnail exists or is the requested size.
+        const out = [];
+        // Limit concurrency to two image checks, independent of MB API rate.
+        for (let i=0;i<items.length && !signal.aborted && out.length<4;i+=2) {
+          const batch=await Promise.all(items.slice(i,i+2).map(async c=>{
+            const root = 'https://coverartarchive.org/release/'+encodeURIComponent(c.id);
+            const img = await coverBestImage([root+'/front-1200',root+'/front'],signal);
+            return img ? {...c,...img} : null;
+          }));
+          out.push(...batch.filter(Boolean));
+        }
+        return out.slice(0,4);
+      }
+      async function coverDiscogs(q,signal,token) {
+        if (!token) return [];
+        const headers = {Authorization:'Discogs token='+token};
+        const params = new URLSearchParams({artist:q.artist,release_title:q.title,type:'release',format:'Vinyl',per_page:'12'});
+        if (q.catno) params.set('catno',q.catno);
+        const base = 'https://api.discogs.com/database/search?';
+        let releases = (await coverJSON(base+params,signal,headers)).results || [];
+        if (q.catno && !releases.length && !signal.aborted) {
+          params.delete('catno');
+          releases = (await coverJSON(base+params,signal,headers)).results || [];
+        }
+        const items = coverRank(q,releases.filter(x=>x.id).map(x=>coverDiscogsItem(x,q)));
+        if(q.seed?.source==='discogs' && /^\d+$/.test(String(q.seed.id)) && !items.some(x=>String(x.id)===String(q.seed.id)))
+          items.unshift({...q,source:'Discogs',id:q.seed.id,seed:true,vinyl:false,match:coverMatch(q,{...q,seed:true}),page:'https://www.discogs.com/release/'+q.seed.id,urls:[]});
+        const out = [];
+        for (const c of items.slice(0,4)) {
+          if (signal.aborted) break;
+          let urls = c.urls || [];
+          try {
+            const data = await coverJSON('https://api.discogs.com/releases/'+encodeURIComponent(c.id),signal,headers);
+            const primary = (data.images||[]).find(x=>x.type==='primary');
+            if(primary) urls = [primary.uri, ...urls];
+          } catch (_) {}
+          const img = await coverBestImage(urls,signal);
+          if (img) out.push({...c,...img});
+          if (out.length >= 3) break;
+        }
+        return out;
+      }
+      function coverSort(items) {
+        const seen = new Set();
+        return items.sort((a,b)=>Number(b.match.exact)-Number(a.match.exact) || coverQuality(b)-coverQuality(a) || b.match.score-a.match.score || Math.min(b.width,b.height)-Math.min(a.width,a.height))
+          .filter(c=>!seen.has(c.url) && seen.add(c.url));
+      }
+      function resetCoverPicker() {
+        coverFormEpoch++;
+        coverSearchController?.abort();
+        coverSearchController = null;
+        $('coverPicker').classList.add('hidden');
+        $('coverSearchStatus').textContent = '';
+        $('coverCandidates').replaceChildren();
+        $('findCoverBtn').disabled = false;
+        $('findCoverBtn').textContent = 'Найти обложки';
+      }
+      async function findCoverVariants() {
+        if (!requireWriteAccess()) return;
+        const q = {artist:$('fArtist').value.trim(),title:$('fTitle').value.trim(),year:$('fYear').value,
+          catno:$('fCatno').value.trim(),label:$('fLabel').value.trim(),country:$('fCountry').value.trim(),seed:coverSeed};
+        if(q.seed && (coverNorm(q.seed.artist)!==coverNorm(q.artist) || coverNorm(q.seed.title)!==coverNorm(q.title))) q.seed=null;
+        if (!q.artist || !q.title) {showToast('Сначала укажите исполнителя и альбом','!');return;}
+        resetCoverPicker();
+        const epoch = coverFormEpoch, controller = new AbortController();
+        coverSearchController = controller;
+        $('coverPicker').classList.remove('hidden');
+        $('findCoverBtn').textContent = 'Повторить поиск';
+        $('coverSearchStatus').textContent = 'Ищем лицевые обложки по изданиям…';
+        const token = $('discogsTokenInput').value.trim();
+        const tasks = [['MusicBrainz / CAA',coverMusicBrainz(q,controller.signal)]];
+        if (token) tasks.push(['Discogs',coverDiscogs(q,controller.signal,token)]);
+        let candidates=[], done=0, failed=[];
+        const current = () => epoch===coverFormEpoch && !controller.signal.aborted;
+        const draw = () => {
+          if (!current()) return;
+          const sorted = coverSort(candidates.slice());
+          $('coverSearchStatus').textContent = (done<tasks.length?'Поиск продолжается. ':'')+
+            (sorted.length?'Вариантов: '+sorted.length:done===tasks.length?'Подходящие доступные обложки не найдены.':'Проверяем изображения…')+
+            (failed.length?' Не ответили: '+failed.join(', ')+'.':'')+
+            (!token?' Discogs: токен не указан (в импорте релизов).':'');
+          $('coverCandidates').innerHTML = sorted.map((c,i)=>`<div class="p-2 rounded-xl bg-vinyl-card border border-vinyl-border min-w-0 flex flex-col gap-1.5">
+            <img src="${escapeHtml(c.url)}" alt="${escapeHtml(c.title||q.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="w-full aspect-square object-contain rounded-lg bg-zinc-900">
+            <a href="${escapeHtml(c.page)}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-amber-300 hover:underline">${escapeHtml(c.source)}</a>
+            <div class="text-xs text-zinc-300 tabular-nums">${c.width} × ${c.height} · ${coverQuality(c)===2?'HD':coverQuality(c)===1?'Хорошее':'Низкое качество / не квадрат'}</div>
+            <div class="text-[11px] text-zinc-400 break-words">${escapeHtml([c.year,c.country,c.catno].filter(Boolean).join(' · ')||'Издание без уточнений')}</div>
+            <div class="text-[11px] ${c.match.exact?'text-emerald-400':'text-zinc-400'}">${c.seed?'Выбранный релиз':c.match.exact?'Совпадает кат. номер':'Сверьте издание'}</div>
+            <button type="button" data-cover-pick="${i}" class="mt-auto py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-semibold">Выбрать</button></div>`).join('');
+          $('coverCandidates').querySelectorAll('[data-cover-pick]').forEach(btn=>btn.onclick=()=>{
+            if (!current() || !requireWriteAccess()) return;
+            // Do not apply a search made for a previously edited album.
+            if ($('fArtist').value.trim()!==q.artist || $('fTitle').value.trim()!==q.title || $('fYear').value!==q.year || $('fCatno').value.trim()!==q.catno || $('fLabel').value.trim()!==q.label || $('fCountry').value.trim()!==q.country) {showToast('Данные альбома изменились. Повторите поиск.','!');return;}
+            $('fCover').value=sorted[Number(btn.dataset.coverPick)].url;
+            invalidateCoverCache($('fCover').value);
+            updateCoverPreview();
+            controller.abort();
+            $('coverSearchStatus').textContent='Обложка выбрана. Нажмите «Сохранить», чтобы обновить Firebase.';
+            $('coverCandidates').replaceChildren();
+          });
+        };
+        await Promise.all(tasks.map(async ([name,promise])=>{
+          try { candidates.push(...await promise); } catch (_) { if(current()) failed.push(name); }
+          finally {done++;draw();}
+        }));
+      }
+      function updateCoverPreview() {
+        const url=coverHttps($('fCover').value.trim()), img=$('fCoverPreview');
+        img.classList.toggle('hidden',!url);
+        img.onerror=()=>img.classList.add('hidden');
+        if(url) img.src=url; else img.removeAttribute('src');
+      }
+
+      // Local optimized artwork cache, only for CAA and same-origin images.
+      // Other providers use their normal browser HTTP caching and original URL.
+      function coverCacheAllowed(url) {
+        try { const u=new URL(url,location.href); return u.origin===location.origin || u.hostname==='coverartarchive.org' || u.hostname==='archive.org' || u.hostname.endsWith('.archive.org'); }
+        catch (_) {return false;}
+      }
+      function coverCacheKey(url,max) {
+        return new Request(new URL('__vinyl_cover_cache__?size='+max+'&url='+encodeURIComponent(url),location.href).href);
+      }
+      async function invalidateCoverCache(url) {
+        try {
+          if (!coverCacheAllowed(url) || !('caches' in globalThis)) return;
+          const cache=await caches.open(COVER_CACHE);
+          for(const max of [160,640,1440]) await cache.delete(coverCacheKey(url,max));
+        } catch (_) {}
+      }
+      let coverCacheQueue = [], coverCacheActive = 0;
+      const coverInFlight = new Map();
+      async function getOptimizedCover(url,max) {
+        if (!coverCacheAllowed(url) || !('caches' in globalThis) || !globalThis.createImageBitmap) return null;
+        const key=coverCacheKey(url,max);
+        const existing=coverInFlight.get(key.url);
+        if(existing) return existing;
+        const task=(async()=>{
+          let cache,bitmap;
+          const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6500);
+          try {
+            cache=await caches.open(COVER_CACHE);
+            const hit=await cache.match(key);
+            if(hit && Date.now()-Number(hit.headers.get('x-vinyl-cached-at'))<COVER_CACHE_TTL) return await hit.blob();
+            const r=await fetch(url,{mode:'cors',credentials:'omit',signal:controller.signal,referrerPolicy:'no-referrer'});
+            if(!r.ok || Number(r.headers.get('content-length'))>20*1024*1024) return null;
+            const source=await r.blob();
+            if(source.size>20*1024*1024 || !/^image\/(jpeg|png|webp|avif|gif)$/i.test(source.type)) return null;
+            bitmap=await createImageBitmap(source);
+            const scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
+            const canvas=document.createElement('canvas');
+            canvas.width=Math.max(1,Math.round(bitmap.width*scale)); canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+            canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
+            const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.9));
+            if(!blob || blob.type!=='image/webp') return null;
+            // Bounded cache, no uploads to Firebase, no oversized base64.
+            try {
+              await cache.put(key,new Response(blob,{headers:{'content-type':blob.type,'x-vinyl-cached-at':String(Date.now())}}));
+              const keys=await cache.keys();
+              for(const old of keys.slice(0,Math.max(0,keys.length-160))) await cache.delete(old);
+            } catch (_) {}
+            return blob;
+          } catch (_) { return null; }
+          finally {clearTimeout(timer);bitmap?.close();}
+        })();
+        coverInFlight.set(key.url,task);
+        try{return await task;}finally{coverInFlight.delete(key.url);}
+      }
+      function startCoverCache() {
+        const seen=new WeakSet();
+        const load=async img=>{
+          if(!img.isConnected) return;
+          const url=img.dataset.coverOriginal;
+          // Prefer the cached WebP; fall back to the untouched URL if unavailable.
+          const blob=await getOptimizedCover(url,Number(img.dataset.coverSize)||640);
+          if(!img.isConnected) return;
+          if(!blob) {img.src=url;return;}
+          const objectUrl=URL.createObjectURL(blob);
+          img.addEventListener('load',()=>URL.revokeObjectURL(objectUrl),{once:true});
+          img.addEventListener('error',()=>{URL.revokeObjectURL(objectUrl);img.style.display='';img.nextElementSibling.style.display='none';img.src=url;},{once:true});
+          img.src=objectUrl;
+        };
+        const drain=()=>{
+          while(coverCacheActive<3 && coverCacheQueue.length) {
+            const img=coverCacheQueue.shift();coverCacheActive++;
+            load(img).catch(()=>{if(img.isConnected) img.src=img.dataset.coverOriginal;}).finally(()=>{coverCacheActive--;drain();});
+          }
+        };
+        const enqueue=img=>{coverCacheQueue.push(img);drain();};
+        const observer=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+          for(const e of entries) if(e.isIntersecting){observer.unobserve(e.target);enqueue(e.target);}
+        },{rootMargin:'180px'}):null;
+        const register=img=>{if(seen.has(img))return;seen.add(img);if(observer)observer.observe(img);else enqueue(img);};
+        const scan=root=>{
+          if(root.nodeType===1&&root.matches('img[data-cover-original]'))register(root);
+          root.querySelectorAll?.('img[data-cover-original]').forEach(register);
+        };
+        scan(document);
+        new MutationObserver(changes=>{for(const c of changes)for(const n of c.addedNodes)scan(n);}).observe(document.body,{childList:true,subtree:true});
       }
 
       function setImportStatus(text, show) {
@@ -1606,6 +1932,11 @@
                 });
               });
               if (lines.length) result.tracklist = lines.join('\n');
+              if (!result.cover && /^[a-f0-9-]{36}$/i.test(item.sourceId)) {
+                const root = 'https://coverartarchive.org/release/'+encodeURIComponent(item.sourceId);
+                const image = await coverBestImage([root+'/front-1200',root+'/front',root+'/front-500']);
+                if(image) result.cover=image.url;
+              }
             }
           } else if (item.source === 'discogs' && item.sourceId) {
             const token = ($('discogsTokenInput').value || localStorage.getItem(DISCOGS_TOKEN_KEY) || '').trim();
@@ -1621,6 +1952,11 @@
                   return `${pos} ${t.title}${dur}`;
                 });
               if (tracks.length) result.tracklist = tracks.join('\n');
+              const primary = (data.images||[]).find(x=>x.type==='primary');
+              if(primary?.uri) {
+                const image=await coverBestImage([primary.uri,result.cover]);
+                if(image) result.cover=image.url;
+              }
               if (Array.isArray(data.formats) && data.formats[0]?.qty) {
                 const qty = Number(data.formats[0].qty) || 1;
                 result.discs = qty;
@@ -1766,6 +2102,7 @@
                 if (!requireWriteAccess()) return;
                 closeModal('importModal');
                 openForm(enriched);
+                findCoverVariants();
                 showToast(hasTracks ? 'Форма заполнена вместе с треклистом' : 'Источник не отдал треклист — можно ввести вручную', hasTracks ? '✓' : '!');
               }
             };
@@ -1800,6 +2137,8 @@
         });
 
         $('addBtn').onclick = () => openForm(null);
+        $('findCoverBtn').onclick = findCoverVariants;
+        $('fCover').addEventListener('input',updateCoverPreview);
         $('retrySyncBtn').onclick = refreshCatalog;
         $('fGenreSelect').onchange = (e) => {
           if (e.target.value) addFormGenres(e.target.value);
@@ -2309,6 +2648,10 @@
       bindEvents();
       render();
       initFirebase();
+      try { startCoverCache(); } catch (error) {
+        document.querySelectorAll('img[data-cover-original]').forEach(img=>img.src=img.dataset.coverOriginal);
+        console.info('Кеш обложек недоступен:',error);
+      }
       startVinyl3D().catch(error=>console.info("3D vinyl fallback:",error));
     })();
   </script>
