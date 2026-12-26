@@ -775,20 +775,120 @@
         return '--cover-size:' + cover + '%;--disc-size:' + size + '%;';
       }
 
+      // The visible part of disc 1 is a circular segment cut off by the sleeve.
+      // Later discs reveal crescents cut off by their nearest preceding disc.
+      // Equal x spacing gives different areas. Integrate the actual silhouette,
+      // then solve for positions that give each disc the same exposed area.
+      const defaultDiscProfile = Array.from({length:128}, (_,i)=>{
+        const y=2*(i+.5)/128-1;
+        const half=.5*Math.sqrt(Math.max(0,1-y*y));
+        return [.5-half,.5+half];
+      });
+      let vinylDiscProfile = defaultDiscProfile;
+      const vinylPositionCache = new Map();
+
+      function visibleDiscArea(left, previous, cover, size, profile=vinylDiscProfile) {
+        let area=0;
+        for(const row of profile){
+          if(!row)continue;
+          const l=left+row[0]*size;
+          const r=left+row[1]*size;
+          const priorEdge=previous==null?-Infinity:previous+row[1]*size;
+          area+=Math.max(0,r-Math.max(l,cover,priorEdge));
+        }
+        return area*size/profile.length;
+      }
+
+      function solveDiscPositions(count, cover, size, finalLeft, profile=vinylDiscProfile) {
+        if(count===1)return [finalLeft];
+        let lastRight=0;
+        for(const row of profile)if(row)lastRight=Math.max(lastRight,row[1]);
+        const hidden=cover-size*lastRight;
+        if(finalLeft<=hidden)return Array(count).fill(finalLeft);
+        // Pre-scale the silhouette once per layout; the numerical search uses
+        // small tight loops even on imports containing dozens of records.
+        const offsets=profile.filter(Boolean).map(row=>[row[0]*size,row[1]*size]);
+        const dy=size/profile.length;
+        function area(left,previous){
+          const prior=previous==null?-1e9:previous;
+          let total=0;
+          for(let j=0;j<offsets.length;j++){
+            const l=left+offsets[j][0],r=left+offsets[j][1];
+            const pr=prior+offsets[j][1];
+            let clipped=l>cover?l:cover;
+            if(pr>clipped)clipped=pr;
+            if(r>clipped)total+=r-clipped;
+          }
+          return total*dy;
+        }
+        function positionForArea(previous,target){
+          let lo=previous==null?hidden:previous, hi=finalLeft;
+          if(area(hi,previous)<target)return null;
+          for(let k=0;k<23;k++){
+            const mid=(lo+hi)/2;
+            if(area(mid,previous)<target)lo=mid;
+            else hi=mid;
+          }
+          return (lo+hi)/2;
+        }
+        function candidate(target){
+          const xs=[];
+          for(let i=0;i<count-1;i++){
+            const pos=positionForArea(xs.at(-1),target);
+            if(pos===null)return null;
+            xs.push(pos);
+          }
+          if(area(finalLeft,xs.at(-1))<target)return null;
+          return [...xs,finalLeft];
+        }
+        let lo=0,hi=area(finalLeft,null),best=candidate(0);
+        for(let k=0;k<27;k++){
+          const mid=(lo+hi)/2, positions=candidate(mid);
+          if(positions){lo=mid;best=positions;}else hi=mid;
+        }
+        return best;
+      }
+
+      function discLayout(count) {
+        if(vinylPositionCache.has(count))return vinylPositionCache.get(count);
+        const {cover,size}=artworkGeometry(count);
+        const inside=(cover-size)/2;
+        const endLast=100-size;
+        const span=100-cover;
+        const restLast=count===1
+          ? inside+(endLast-inside)*.78
+          : cover+span-Math.min(4,span*.12)-size;
+        const layout={inside,
+          rest:solveDiscPositions(count,cover,size,restLast),
+          out:solveDiscPositions(count,cover,size,endLast)};
+        vinylPositionCache.set(count,layout);
+        return layout;
+      }
+
+      function applyMeasuredVinylProfile(profile) {
+        // Every material has the same 3D mesh, so one alpha silhouette is enough.
+        // Recompute currently mounted cards without reloading or writing Firebase.
+        if(!profile || profile.filter(Boolean).length<profile.length*.7)return;
+        vinylDiscProfile=profile;
+        vinylPositionCache.clear();
+        document.querySelectorAll('.vinyl-artwork').forEach(art=>{
+          const discs=[...art.querySelectorAll(':scope > .vinyl-disc[data-vinyl-3d]')];
+          if(!discs.length)return;
+          const layout=discLayout(discs.length);
+          discs.forEach((disc,i)=>{
+            disc.style.setProperty('--disc-rest',layout.rest[i]+'%');
+            disc.style.setProperty('--disc-out',layout.out[i]+'%');
+          });
+        });
+      }
+
       function discMarkup(record, detail = false) {
         const colors = getDiscColors(record);
-        const {cover, size} = artworkGeometry(colors.length);
-        const inside = (cover - size) / 2;
+        const layout = discLayout(colors.length);
+        const inside = layout.inside;
         return colors.map((color, i) => {
-          const multiple = colors.length > 1;
-          // Distribute the visible width equally between discs in both states.
-          // Moving every disc by the same amount made the first rim narrower.
-          const span = 100 - cover;
-          const progress = (i + 1) / colors.length;
-          const visibleEdge = cover + span * progress;
-          const end = multiple ? visibleEdge - size : 100 - size;
-          const restSpan = span - Math.min(4, span * 0.12);
-          const rest = multiple ? cover + restSpan * progress - size : inside + (end - inside) * 0.78;
+          const end=layout.out[i];
+          const rest=layout.rest[i];
           // All discs slide horizontally along the same centreline as a single LP.
           const top = 50;
           const css = '--disc-in:' + inside + '%;--disc-rest:' + rest + '%;--disc-out:' + end + '%;--disc-top:' + top + '%;--disc-layer:' + (colors.length - i) + ';--disc-delay:' + Math.min(i * 90, 600) + 'ms;';
@@ -2099,6 +2199,25 @@
         }
 
         const cache=new Map();
+        let profileMeasured=false;
+        function measureProjectedProfile() {
+          const canvas=document.createElement('canvas');
+          canvas.width=canvas.height=256;
+          const context=canvas.getContext('2d',{willReadFrequently:true});
+          context.drawImage(renderer.domElement,0,0,256,256);
+          const alpha=context.getImageData(0,0,256,256).data;
+          const profile=[];
+          for(let y=1;y<256;y+=2){
+            let first=-1,last=-1;
+            for(let x=0;x<256;x++){
+              if(alpha[(y*256+x)*4+3]>35){if(first<0)first=x;last=x;}
+            }
+            profile.push(first<0?null:[first/256,(last+1)/256]);
+          }
+          if(profile.filter(Boolean).length>=profile.length*.7){
+            profileMeasured=true;applyMeasuredVinylProfile(profile);
+          }
+        }
         function renderVinyl(name) {
           const id=String(name).trim().toLowerCase();
           if(cache.has(id)) return cache.get(id);
@@ -2121,6 +2240,12 @@
           try {
             renderer.render(scene,camera);
             url=renderer.domElement.toDataURL('image/png');
+            if(!profileMeasured){
+              try{measureProjectedProfile();}catch(error){
+                profileMeasured=true;
+                console.info('Using the circular silhouette for LP spacing.',error);
+              }
+            }
           } finally {
             model.remove(body,face,rim);
             bodyMat.dispose();faceMat.dispose();rimMat.dispose();tex.dispose();
