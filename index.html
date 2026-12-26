@@ -64,8 +64,8 @@
     }
     .vinyl-artwork .record-cover {
       position: relative;
-      z-index: 10;
-      width: 86%;
+      z-index: 100;
+      width: var(--cover-size, 86%);
       height: auto;
       overflow: hidden;
       background: #0b0b0f;
@@ -90,13 +90,16 @@
     .vinyl-artwork .vinyl-disc {
       position: absolute;
       top: 50%;
-      right: 6%;
+      left: var(--disc-rest, 12%);
       bottom: auto;
-      width: 82%;
+      width: var(--disc-size, 82%);
       height: 0;
-      padding-top: 82%;
+      padding-top: var(--disc-size, 82%);
       border-radius: 50%;
       transform: translateY(-50%);
+      z-index: var(--disc-layer, 1);
+      transition: left 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: inset 0 0 22px rgba(0,0,0,.62), 0 2px 6px rgba(0,0,0,.58), 0 0 0 1px rgba(255,255,255,.15);
     }
     .vinyl-artwork .vinyl-label {
       position: absolute;
@@ -109,25 +112,35 @@
     }
     .record-card { min-width: 0; }
     @media (hover: hover) {
-      .record-card:hover .card-vinyl {
-        transform: translate(7%, -50%);
+      .record-card:hover .card-vinyl, .record-card:focus-within .card-vinyl {
+        left: var(--disc-out);
       }
     }
+    @media (hover: none) {
+      .vinyl-artwork .card-vinyl { left: var(--disc-out); }
+    }
 
-    /* Анимация диска в окне подробного просмотра */
-    .detail-vinyl-wrap {
-      animation: slideOutVinyl 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    /* Каждый диск выезжает независимо, оставаясь круглым. */
+    .vinyl-artwork .detail-vinyl-wrap {
+      left: var(--disc-out);
+      animation: slideOutVinyl 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation-delay: var(--disc-delay, 0ms);
     }
     .detail-vinyl-spin {
       animation: spinSlow 11s linear infinite;
     }
     @keyframes slideOutVinyl {
-      from { transform: translate(-14%, -50%); }
-      to { transform: translate(7%, -50%); }
+      from { left: var(--disc-in); }
+      to { left: var(--disc-out); }
     }
     @keyframes spinSlow {
       from { transform: rotate(0deg); }
       to { transform: rotate(360deg); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .vinyl-artwork .vinyl-disc { transition: none; animation: none; }
+      .detail-vinyl-spin { animation: none; }
     }
 
     /* Аккуратный скроллбар */
@@ -417,17 +430,8 @@
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-zinc-400 mb-1.5">Цвет пластинки</label>
-          <div class="flex items-center gap-3">
-            <span id="fColorPreview" class="w-9 h-9 rounded-full shrink-0 border border-white/15 vinyl-disc"></span>
-            <div class="relative flex-1">
-              <input id="fColor" type="text" autocomplete="off" placeholder="Выберите или введите цвет..." class="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" />
-              <button id="fColorToggleBtn" type="button" class="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white flex items-center justify-center transition" aria-label="Показать список цветов">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
-              </button>
-              <div id="fColorMenu" class="hidden absolute left-0 right-0 mt-1.5 max-h-56 overflow-y-auto rounded-2xl bg-vinyl-surface border border-vinyl-border shadow-2xl shadow-black/80 p-1.5 z-50"></div>
-            </div>
-          </div>
+          <label class="block text-xs font-medium text-zinc-400 mb-1.5">Цвет каждой пластинки</label>
+          <div id="fDiscColors" class="space-y-2"></div>
         </div>
 
         <div>
@@ -697,6 +701,120 @@
         });
       }
 
+      // Цвета хранятся в существующем строковом поле color: один цвет для всех
+      // или позиционный список через |. Новых полей и миграции Firestore не требуется.
+      function discCount(value) {
+        const n = Number(value);
+        return Number.isFinite(n) ? Math.min(50, Math.max(1, Math.floor(n))) : 1;
+      }
+
+      function getDiscColors(record) {
+        const count = discCount(record?.discs);
+        const value = record?.color;
+        const parts = (Array.isArray(value) ? value : String(value || '').split('|'))
+          .map(c => String(c ?? '').trim());
+        const first = parts[0] || 'Чёрный';
+        return Array.from({length: count}, (_, i) => parts[i] || first);
+      }
+
+      function serializeDiscColors(values) {
+        const clean = values.map(c => String(c ?? '').replace(/\|/g, ' ').trim() || 'Чёрный');
+        return clean.every(c => c === clean[0]) ? (clean[0] || 'Чёрный') : clean.join(' | ');
+      }
+
+      function discColorLabel(record) {
+        return [...new Set(getDiscColors(record))].join(' / ');
+      }
+
+      function artworkGeometry(count) {
+        const cover = count === 1 ? 86 : count === 2 ? 70 : count === 3 ? 64 : 58;
+        const size = cover * 0.953;
+        return {cover, size};
+      }
+
+      function artworkStyle(record) {
+        const {cover, size} = artworkGeometry(discCount(record.discs));
+        return '--cover-size:' + cover + '%;--disc-size:' + size + '%;';
+      }
+
+      function discMarkup(record, detail = false) {
+        const colors = getDiscColors(record);
+        const {cover, size} = artworkGeometry(colors.length);
+        const inside = (cover - size) / 2;
+        return colors.map((color, i) => {
+          const end = inside + (100 - size - inside) * (i + 1) / colors.length;
+          const rest = inside + (end - inside) * 0.78;
+          const css = '--disc-in:' + inside + '%;--disc-rest:' + rest + '%;--disc-out:' + end + '%;--disc-layer:' + (colors.length - i) + ';--disc-delay:' + Math.min(i * 90, 600) + 'ms;';
+          return `<div class="${detail ? 'detail-vinyl-wrap' : 'card-vinyl'} vinyl-disc" aria-label="Диск ${i+1}: ${escapeHtml(color)}" title="Диск ${i+1}: ${escapeHtml(color)}" style="${css}${getVinylStyle(color)}">
+            <div class="${detail ? 'detail-vinyl-spin ' : ''}absolute inset-0 rounded-full vinyl-sheen"></div>
+            <div class="vinyl-label bg-gradient-to-br from-amber-300 to-amber-600 flex items-center justify-center">
+              <div class="w-2 h-2 rounded-full bg-vinyl-bg"></div>
+            </div>
+          </div>`;
+        }).join('');
+      }
+
+      const COLOR_OPTIONS = ["Чёрный", "Белый", "Молочный", "Кремовый", "Бежевый", "Серый", "Графитовый", "Красный", "Бордовый", "Вишнёвый", "Алый", "Коралловый", "Розовый", "Светло-розовый", "Малиновый", "Фуксия", "Оранжевый", "Персиковый", "Жёлтый", "Лимонный", "Янтарный", "Медовый", "Коричневый", "Шоколадный", "Зелёный", "Салатовый", "Лаймовый", "Оливковый", "Изумрудный", "Мятный", "Бирюзовый", "Petrol Vinyl", "Голубой", "Синий", "Тёмно-синий", "Кобальтовый", "Индиго", "Фиолетовый", "Лавандовый", "Сиреневый", "Сливовый", "Золотой", "Серебряный", "Медный", "Бронзовый", "Прозрачный", "Дымчатый / Smoke", "Мраморный / Splatter", "Мраморный / Marble", "Splatter / Брызги", "Half & Half / Две половины", "Tri-color / Трёхцветный", "Color in Color", "Swirl / Вихрь", "Sunburst / Лучи", "Rainbow / Радужный", "Glitter / Блёстки", "Pearlescent / Перламутровый", "Glow in the Dark", "Picture Disc / С рисунком", "Zoetrope", "Clear with Color / Прозрачный с цветом", "Black Ice", "Galaxy / Галактика", "Neon / Неоновый", "UV / Ультрафиолетовый", "Прозрачный красный", "Прозрачный розовый", "Прозрачный оранжевый", "Прозрачный жёлтый", "Прозрачный янтарный", "Прозрачный зелёный", "Прозрачный бирюзовый", "Прозрачный голубой", "Прозрачный синий", "Прозрачный фиолетовый"];
+
+      let formDiscColors = ['Чёрный'];
+
+      function closeDiscColorMenus(except) {
+        document.querySelectorAll('[data-disc-color-menu]').forEach(menu => {
+          if (menu !== except) menu.classList.add('hidden');
+        });
+      }
+
+      function renderDiscColorFields() {
+        const count = discCount($('fDiscs').value);
+        const container = $('fDiscColors');
+        while (formDiscColors.length < count) formDiscColors.push(formDiscColors[0] || 'Чёрный');
+        container.innerHTML = Array.from({length: count}, (_, i) => `
+          <div data-disc-color-row class="flex items-center gap-2 min-w-0">
+            <span class="text-xs text-zinc-400 shrink-0 w-12">Диск ${i+1}</span>
+            <span data-disc-color-preview class="w-8 h-8 rounded-full shrink-0 border border-white/15 vinyl-disc" style="${getVinylStyle(formDiscColors[i])}"></span>
+            <div class="relative flex-1 min-w-0">
+              <input data-disc-color-input type="text" autocomplete="off" aria-label="Цвет диска ${i+1}" placeholder="Выберите или введите цвет" value="${escapeHtml(formDiscColors[i])}" class="w-full pl-3 pr-10 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white">
+              <button data-disc-color-toggle type="button" class="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white" aria-label="Показать цвета диска ${i+1}">⌄</button>
+              <div data-disc-color-menu class="hidden absolute left-0 right-0 mt-1.5 max-h-56 overflow-y-auto rounded-2xl bg-vinyl-surface border border-vinyl-border shadow-2xl shadow-black/80 p-1.5 z-50"></div>
+            </div>
+          </div>`).join('');
+        container.querySelectorAll('[data-disc-color-row]').forEach((row, i) => {
+          const input = row.querySelector('[data-disc-color-input]');
+          const preview = row.querySelector('[data-disc-color-preview]');
+          const menu = row.querySelector('[data-disc-color-menu]');
+          const toggle = row.querySelector('[data-disc-color-toggle]');
+          function update(value) {
+            formDiscColors[i] = value;
+            preview.setAttribute('style', getVinylStyle(value));
+          }
+          function showMenu() {
+            closeDiscColorMenus(menu);
+            if (!menu.childElementCount) {
+              menu.innerHTML = COLOR_OPTIONS.map(c => `<button type="button" data-color-opt="${escapeHtml(c)}" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-vinyl-card text-left text-sm text-zinc-200"><span class="w-5 h-5 rounded-full shrink-0 border border-white/15" style="${getVinylStyle(c)}"></span><span>${escapeHtml(c)}</span></button>`).join('');
+            }
+            menu.classList.remove('hidden');
+          }
+          input.oninput = () => update(input.value);
+          input.onfocus = showMenu;
+          input.onclick = showMenu;
+          toggle.onclick = () => menu.classList.contains('hidden') ? showMenu() : menu.classList.add('hidden');
+          menu.onclick = e => {
+            const button = e.target.closest('[data-color-opt]');
+            if (!button) return;
+            input.value = button.dataset.colorOpt;
+            update(input.value);
+            menu.classList.add('hidden');
+          };
+          input.onkeydown = e => {
+            if (e.key === 'Escape') menu.classList.add('hidden');
+            if (e.key === 'Enter' && !menu.classList.contains('hidden')) {
+              e.preventDefault();
+              menu.classList.add('hidden');
+            }
+          };
+        });
+      }
+
       function getVinylStyle(colorName) {
         const c = String(colorName || '').trim().toLowerCase();
         const grooves = 'repeating-radial-gradient(circle at center, rgba(0,0,0,0.28) 0px, rgba(0,0,0,0.28) 1px, transparent 2px, transparent 4px)';
@@ -782,7 +900,7 @@
           country: str('country'), label: str('label'), catno: str('catno'),
           format: str('format') || 'LP', discs: Math.max(1, Math.floor(num('discs', 1))),
           mediaCond: str('mediaCond'), sleeveCond: str('sleeveCond'),
-          price: Math.max(0, num('price')), color: str('color') || 'Чёрный',
+          price: Math.max(0, num('price')), color: serializeDiscColors(getDiscColors({discs: raw.discs, color: raw.color})),
           cover: str('cover'), tracklist: parseTracklistLines(raw.tracklist).join('\n'),
           notes: str('notes'), favorite: raw.favorite === true,
           rating: Math.max(0, Math.min(5, num('rating'))),
@@ -1117,13 +1235,8 @@
             const tracksCount = parseTracklistLines(r.tracklist).length;
             return `
               <article data-open="${escapeHtml(r.id)}" class="record-card group cursor-pointer rounded-2xl bg-vinyl-surface border border-vinyl-border hover:border-amber-500/40 p-4 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/50 flex flex-col overflow-hidden">
-                <div class="vinyl-artwork mb-4">
-                  <div class="card-vinyl vinyl-disc" style="${getVinylStyle(r.color)}">
-                    <div class="absolute inset-0 rounded-full vinyl-sheen"></div>
-                    <div class="vinyl-label bg-gradient-to-br from-amber-300 to-amber-600 flex items-center justify-center">
-                      <div class="w-2 h-2 rounded-full bg-vinyl-bg"></div>
-                    </div>
-                  </div>
+                <div class="vinyl-artwork mb-4" style="${artworkStyle(r)}">
+                  ${discMarkup(r)}
                   <div class="record-cover rounded-xl shadow-lg shadow-black/60 border border-white/10">
                     ${coverHTML(r)}
                     <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/70 backdrop-blur text-[10px] font-semibold text-amber-300 border border-amber-400/20">${discs}×LP</span>
@@ -1135,7 +1248,7 @@
                 ${r.rating ? `<div class="mt-1">${renderStarsHTML(r.rating, 'text-[11px]')}</div>` : ''}
                 ${parseGenres(r.genre).length ? `<div class="flex flex-wrap gap-1 mt-1.5">${parseGenres(r.genre).map((g) => `<span class="px-1.5 py-0.5 rounded bg-vinyl-card border border-vinyl-border text-[10px] text-zinc-300 truncate max-w-[120px]">${escapeHtml(g)}</span>`).join('')}</div>` : ''}
                 <div class="mt-auto pt-3 flex items-center justify-between gap-2 text-xs">
-                  <span class="text-zinc-500 truncate">${escapeHtml(r.color || 'Чёрный')}${tracksCount ? ` · ${tracksCount} тр.` : ''}</span>
+                  <span class="text-zinc-500 truncate">${escapeHtml(discColorLabel(r))}${tracksCount ? ` · ${tracksCount} тр.` : ''}</span>
                   <span class="font-semibold text-emerald-400 tabular-nums shrink-0">${r.price ? formatPrice(r.price) : '—'}</span>
                 </div>
               </article>
@@ -1163,7 +1276,7 @@
                 <td class="py-2.5 px-3 text-xs whitespace-nowrap">
                   <span class="text-zinc-200">${escapeHtml(r.format || 'LP')}</span>
                   <span class="text-amber-300/90 font-semibold">(${discs} шт.)</span>
-                  ${r.color ? `<div class="text-[10px] text-zinc-400 mt-0.5 truncate max-w-[140px]">${escapeHtml(r.color)}</div>` : ''}
+                  ${r.color ? `<div class="text-[10px] text-zinc-400 mt-0.5 truncate max-w-[140px]">${escapeHtml(discColorLabel(r))}</div>` : ''}
                 </td>
                 <td class="py-2.5 px-3 text-xs text-zinc-300 whitespace-nowrap">${escapeHtml(r.mediaCond || '—')} / ${escapeHtml(r.sleeveCond || '—')}</td>
                 <td class="py-2.5 px-3 text-center whitespace-nowrap">${renderStarsHTML(r.rating, 'text-xs')}</td>
@@ -1197,13 +1310,8 @@
         $('detailContent').innerHTML = `
           <button type="button" data-close="detailModal" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-vinyl-card hover:bg-zinc-800 text-zinc-300 hover:text-white flex items-center justify-center z-20">✕</button>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-            <div class="vinyl-artwork max-w-[290px] mx-auto">
-              <div class="detail-vinyl-wrap vinyl-disc" style="${getVinylStyle(r.color)}">
-                <div class="detail-vinyl-spin absolute inset-0 rounded-full vinyl-sheen"></div>
-                <div class="vinyl-label bg-gradient-to-br from-amber-300 to-amber-600 flex items-center justify-center">
-                  <div class="w-2.5 h-2.5 rounded-full bg-vinyl-bg"></div>
-                </div>
-              </div>
+            <div class="vinyl-artwork max-w-[290px] mx-auto" style="${artworkStyle(r)}">
+              ${discMarkup(r, true)}
               <div class="record-cover rounded-2xl shadow-2xl border border-white/10">
                 ${coverHTML(r)}
               </div>
@@ -1228,7 +1336,7 @@
                 <div class="p-2.5 rounded-xl bg-vinyl-card border border-vinyl-border"><span class="text-zinc-500 block">Лейбл / Кат.</span><span class="text-zinc-100 font-medium">${escapeHtml(r.label || '—')} ${r.catno ? '· ' + escapeHtml(r.catno) : ''}</span></div>
                 <div class="p-2.5 rounded-xl bg-vinyl-card border border-vinyl-border"><span class="text-zinc-500 block">Формат</span><span class="text-zinc-100 font-medium">${escapeHtml(r.format || 'LP')} (${discs} дисков)</span></div>
                 <div class="p-2.5 rounded-xl bg-vinyl-card border border-vinyl-border"><span class="text-zinc-500 block">Состояние</span><span class="text-zinc-100 font-medium">${escapeHtml(r.mediaCond || '—')} / ${escapeHtml(r.sleeveCond || '—')}</span></div>
-                <div class="p-2.5 rounded-xl bg-vinyl-card border border-vinyl-border"><span class="text-zinc-500 block">Цвет</span><span class="text-zinc-100 font-medium">${escapeHtml(r.color || 'Чёрный')}</span></div>
+                <div class="p-2.5 rounded-xl bg-vinyl-card border border-vinyl-border"><span class="text-zinc-500 block mb-1">Цвет пластинок</span><div class="space-y-1">${getDiscColors(r).map((color, i) => `<div class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full shrink-0 border border-white/20" style="${getVinylStyle(color)}"></span><span class="text-zinc-100 font-medium break-words min-w-0">${discs > 1 ? (i+1)+'. ' : ''}${escapeHtml(color)}</span></div>`).join('')}</div></div>
               </div>
 
               <div class="flex items-center justify-between p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
@@ -1292,8 +1400,8 @@
         $('fMediaCond').value = rec?.mediaCond || 'NM';
         $('fSleeveCond').value = rec?.sleeveCond || 'NM';
         $('fPrice').value = rec?.price || '';
-        $('fColor').value = rec?.color || 'Чёрный';
-        $('fColorPreview').setAttribute('style', getVinylStyle($('fColor').value));
+        formDiscColors = getDiscColors(rec);
+        renderDiscColorFields();
         $('fCover').value = rec?.cover || '';
         $('fTracklist').value = Array.isArray(rec?.tracklist) ? rec.tracklist.join('\n') : (rec?.tracklist || '');
         $('fNotes').value = rec?.notes || '';
@@ -1721,43 +1829,11 @@
         });
         $('fRatingClearBtn').onclick = () => setFormRating(0);
 
-        $('fColor').oninput = () => {
-          $('fColorPreview').setAttribute('style', getVinylStyle($('fColor').value));
-        };
-
-        const COLOR_OPTIONS = ["Чёрный", "Белый", "Молочный", "Кремовый", "Бежевый", "Серый", "Графитовый", "Красный", "Бордовый", "Вишнёвый", "Алый", "Коралловый", "Розовый", "Светло-розовый", "Малиновый", "Фуксия", "Оранжевый", "Персиковый", "Жёлтый", "Лимонный", "Янтарный", "Медовый", "Коричневый", "Шоколадный", "Зелёный", "Салатовый", "Лаймовый", "Оливковый", "Изумрудный", "Мятный", "Бирюзовый", "Petrol Vinyl", "Голубой", "Синий", "Тёмно-синий", "Кобальтовый", "Индиго", "Фиолетовый", "Лавандовый", "Сиреневый", "Сливовый", "Золотой", "Серебряный", "Медный", "Бронзовый", "Прозрачный", "Дымчатый / Smoke", "Мраморный / Splatter", "Мраморный / Marble", "Splatter / Брызги", "Half & Half / Две половины", "Tri-color / Трёхцветный", "Color in Color", "Swirl / Вихрь", "Sunburst / Лучи", "Rainbow / Радужный", "Glitter / Блёстки", "Pearlescent / Перламутровый", "Glow in the Dark", "Picture Disc / С рисунком", "Zoetrope", "Clear with Color / Прозрачный с цветом", "Black Ice", "Galaxy / Галактика", "Neon / Неоновый", "UV / Ультрафиолетовый", "Прозрачный красный", "Прозрачный розовый", "Прозрачный оранжевый", "Прозрачный жёлтый", "Прозрачный янтарный", "Прозрачный зелёный", "Прозрачный бирюзовый", "Прозрачный голубой", "Прозрачный синий", "Прозрачный фиолетовый"];
-        const colorMenu = $('fColorMenu');
-        colorMenu.innerHTML = COLOR_OPTIONS.map((c) => `
-          <button type="button" data-color-opt="${escapeHtml(c)}" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-vinyl-card text-left text-sm text-zinc-200 transition">
-            <span class="w-5 h-5 rounded-full shrink-0 border border-white/15" style="${getVinylStyle(c)}"></span>
-            <span>${escapeHtml(c)}</span>
-          </button>
-        `).join('');
-
-        const toggleColorMenu = (show) => {
-          colorMenu.classList.toggle('hidden', show === undefined ? !colorMenu.classList.contains('hidden') : !show);
-        };
-        $('fColorToggleBtn').onclick = (e) => {
-          e.stopPropagation();
-          toggleColorMenu();
-        };
-        $('fColor').onfocus = () => toggleColorMenu(true);
-        $('fColor').onclick = (e) => {
-          e.stopPropagation();
-          toggleColorMenu(true);
-        };
-        colorMenu.addEventListener('click', (e) => {
-          const btn = e.target.closest('[data-color-opt]');
-          if (!btn) return;
-          const val = btn.dataset.colorOpt;
-          $('fColor').value = val;
-          $('fColorPreview').setAttribute('style', getVinylStyle(val));
-          toggleColorMenu(false);
+        $('fDiscs').addEventListener('input', () => {
+          if ($('fDiscs').valueAsNumber >= 1 && $('fDiscs').valueAsNumber <= 50) renderDiscColorFields();
         });
         document.addEventListener('click', (e) => {
-          if (!e.target.closest('#fColorMenu') && e.target !== $('fColor') && !e.target.closest('#fColorToggleBtn')) {
-            toggleColorMenu(false);
-          }
+          if (!e.target.closest('[data-disc-color-row]')) closeDiscColorMenus();
         });
 
         document.querySelectorAll('.src-tab').forEach((tab) => {
@@ -1803,7 +1879,7 @@
             mediaCond: $('fMediaCond').value,
             sleeveCond: $('fSleeveCond').value,
             price: $('fPrice').value ? Number($('fPrice').value) : 0,
-            color: $('fColor').value.trim() || 'Чёрный',
+            color: serializeDiscColors(formDiscColors.slice(0, discCount($('fDiscs').value))),
             cover: $('fCover').value.trim(),
             tracklist: $('fTracklist').value.trim(),
             notes: $('fNotes').value.trim(),
