@@ -211,7 +211,10 @@
           <p id="syncDescription" class="mt-0.5 text-xs text-zinc-400">Ожидание данных Firebase.</p>
         </div>
       </div>
-      <button id="retrySyncBtn" type="button" class="hidden px-3 py-2 rounded-xl bg-vinyl-card border border-vinyl-border text-xs text-zinc-200 hover:text-white">Повторить подключение</button>
+      <button id="retrySyncBtn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-vinyl-card border border-vinyl-border text-sm font-medium text-zinc-200 hover:border-amber-500 hover:text-amber-300 disabled:opacity-50 disabled:cursor-not-allowed transition" aria-label="Обновить каталог из Firebase">
+        <svg id="refreshIcon" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 5v5h-5M4 19v-5h5M4.6 9a8 8 0 0 1 13.2-3L20 10M4 14l2.2 4A8 8 0 0 0 19.4 15"/></svg>
+        <span id="refreshText">Обновить</span>
+      </button>
     </section>
     <!-- Статистика -->
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -321,8 +324,16 @@
             <input id="fYear" type="number" min="1900" max="2035" placeholder="1973" class="w-full px-3.5 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Жанры (через запятую)</label>
-            <input id="fGenre" type="text" placeholder="Rock, Progressive Rock" class="w-full px-3.5 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" />
+            <label for="fGenreSelect" class="block text-xs font-medium text-zinc-400 mb-1.5">Жанры (можно несколько)</label>
+            <input id="fGenre" type="hidden" />
+            <select id="fGenreSelect" class="w-full px-3 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" aria-label="Выбрать жанр">
+              <option value="">Выбрать жанр</option>
+            </select>
+            <div id="fGenreChips" class="flex flex-wrap gap-1.5 mt-2" aria-live="polite"></div>
+            <div class="flex gap-1.5 mt-2">
+              <input id="fGenreCustom" type="text" placeholder="Свой жанр" aria-label="Свой жанр" class="min-w-0 flex-1 px-2.5 py-2 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white" />
+              <button id="fGenreAdd" type="button" aria-label="Добавить свой жанр" class="shrink-0 px-3 py-2 rounded-xl bg-vinyl-card border border-vinyl-border text-amber-300 font-semibold hover:border-amber-500">+</button>
+            </div>
           </div>
           <div>
             <label class="block text-xs font-medium text-zinc-400 mb-1.5">Страна</label>
@@ -555,6 +566,8 @@
       let cloudState = 'connecting';
       let cloudError = '';
       let lastSync = null;
+      let refreshingCloud = false;
+      let refreshTimer = null;
       let isWriting = false;
       let authBusy = false;
       let detailId = null;
@@ -603,9 +616,65 @@
         return String(tracklist || '').split('\n').map((s) => s.trim()).filter(Boolean);
       }
 
+      const BASIC_GENRES = [
+        'Alternative Rock', 'Ambient', 'Art Rock', 'Baroque', 'Blues', 'Blues Rock',
+        'Classical', 'Country', 'Darkwave', 'Death Metal', 'Deep House', 'Disco',
+        'Drum and Bass', 'Dub', 'Electronic', 'Electro', 'Experimental', 'Folk',
+        'Folk Rock', 'Funk', 'Garage Rock', 'Glam Rock', 'Gospel', 'Grunge',
+        'Hard Rock', 'Hardcore', 'Heavy Metal', 'Hip Hop', 'House', 'Indie',
+        'Indie Pop', 'Indie Rock', 'Industrial', 'Jazz', 'Jazz Fusion', 'K-Pop',
+        'Latin', 'Metal', 'New Age', 'New Wave', 'Opera', 'Pop', 'Pop Rock',
+        'Post-Punk', 'Post-Rock', 'Progressive Metal', 'Progressive Rock',
+        'Psychedelic Rock', 'Punk', 'R&B', 'Rap', 'Reggae', 'Rock', 'Rock & Roll',
+        'Shoegaze', 'Ska', 'Soul', 'Soundtrack', 'Synthpop', 'Techno',
+        'Thrash Metal', 'Trance', 'Trip Hop', 'World Music', 'Русский рок',
+        'Советская эстрада', 'Эстрада', 'Шансон'
+      ];
+
       function parseGenres(genreStr) {
-        if (Array.isArray(genreStr)) return genreStr.map((g) => String(g).trim()).filter(Boolean);
-        return String(genreStr || '').split(',').map((g) => g.trim()).filter(Boolean);
+        const parts = (Array.isArray(genreStr) ? genreStr : [genreStr || ''])
+          .flatMap((g) => String(g ?? '').split(','));
+        const seen = new Set();
+        return parts.map((g) => g.trim()).filter((g) => {
+          const key = g.toLowerCase();
+          if (!key || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+      }
+
+      function renderFormGenres() {
+        const selected = parseGenres($('fGenre').value);
+        const select = $('fGenreSelect');
+        const available = parseGenres([...records.flatMap((r) => parseGenres(r.genre)), ...BASIC_GENRES])
+          .filter((g) => !selected.some((s) => s.toLowerCase() === g.toLowerCase()))
+          .sort((a, b) => a.localeCompare(b, 'ru'));
+        select.replaceChildren(new Option('Выбрать жанр', ''));
+        available.forEach((g) => select.add(new Option(g, g)));
+        const box = $('fGenreChips');
+        box.replaceChildren();
+        selected.forEach((genre, i) => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'inline-flex items-center gap-1.5 max-w-full break-all px-2 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-xs text-amber-300 hover:bg-amber-500/25';
+          chip.textContent = genre + ' ×';
+          chip.setAttribute('aria-label', 'Удалить жанр ' + genre);
+          chip.onclick = () => {
+            $('fGenre').value = selected.filter((_, n) => n !== i).join(', ');
+            renderFormGenres();
+          };
+          box.appendChild(chip);
+        });
+      }
+
+      function addFormGenres(value) {
+        $('fGenre').value = parseGenres([$('fGenre').value, value]).join(', ');
+        renderFormGenres();
+      }
+
+      function addCustomGenre() {
+        addFormGenres($('fGenreCustom').value);
+        $('fGenreCustom').value = '';
       }
 
       function renderStarsHTML(rating, sizeClass = 'text-xs') {
@@ -633,8 +702,8 @@
         const grooves = 'repeating-radial-gradient(circle at center, rgba(0,0,0,0.28) 0px, rgba(0,0,0,0.28) 1px, transparent 2px, transparent 4px)';
         const solidColors = {"чёрный": "#18181b", "белый": "#f4f4f5", "молочный": "#fff4d8", "кремовый": "#ead7ad", "бежевый": "#c8ad89", "серый": "#888891", "графитовый": "#424650", "красный": "#dc2626", "бордовый": "#800020", "вишнёвый": "#a51c48", "алый": "#ff3434", "коралловый": "#ff786b", "розовый": "#ec4899", "светло-розовый": "#ffc2d8", "малиновый": "#c21872", "фуксия": "#e000b8", "оранжевый": "#f97316", "персиковый": "#ffbd91", "жёлтый": "#eab308", "лимонный": "#f5f85a", "янтарный": "#d99016", "медовый": "#c58a36", "коричневый": "#795039", "шоколадный": "#48291e", "зелёный": "#16a34a", "салатовый": "#a3e635", "лаймовый": "#79e329", "оливковый": "#808044", "изумрудный": "#00885d", "мятный": "#98e6c6", "бирюзовый": "#22c7c9", "petrol vinyl": "#005f6a", "голубой": "#69bfff", "синий": "#2563eb", "тёмно-синий": "#172b66", "кобальтовый": "#1644c7", "индиго": "#4338a0", "фиолетовый": "#9333ea", "лавандовый": "#b9a0e9", "сиреневый": "#c487d9", "сливовый": "#65345e", "золотой": "#d4af37", "серебряный": "#c0c5ce", "медный": "#b87333", "бронзовый": "#a67c52"};
         const specialColors = {"прозрачный": "radial-gradient(circle,#ffffff44,#d4d4d82e,#ffffff59)", "дымчатый / smoke": "radial-gradient(ellipse at 30% 35%,#b4b4b477,transparent 65%),radial-gradient(ellipse at 70% 65%,#3339,transparent 60%),#7775", "мраморный / splatter": "conic-gradient(#18181b,#eee,#eab308,#333,#f43f5e,#18181b)", "мраморный / marble": "repeating-linear-gradient(115deg,#eee 0%,#999 9%,#fff 14%,#444 16%,#eee 25%)", "splatter / брызги": "radial-gradient(circle at 15% 20%,#ef4444 0 3%,transparent 4%),radial-gradient(circle at 35% 65%,#2563eb 0 3%,transparent 4%),radial-gradient(circle at 75% 30%,#ef4444 0 3%,transparent 4%),radial-gradient(circle at 80% 80%,#2563eb 0 3%,transparent 4%),radial-gradient(circle at 50% 15%,#111 0 3%,transparent 4%),radial-gradient(circle at 20% 85%,#111 0 3%,transparent 4%),radial-gradient(circle at 60% 55%,#ef4444 0 3%,transparent 4%),#eee", "half & half / две половины": "linear-gradient(90deg,#ef4444 50%,#2563eb 50%)", "tri-color / трёхцветный": "conic-gradient(#ef4444 0 33.33%,#eab308 33.33% 66.66%,#2563eb 66.66%)", "color in color": "radial-gradient(circle,#eab308 0 48%,#dc2626 49%)", "swirl / вихрь": "repeating-conic-gradient(#6935a5 0deg,#ec4899 35deg,#6935a5 70deg)", "sunburst / лучи": "repeating-conic-gradient(#f59e0b 0deg,#dc2626 20deg,#f59e0b 40deg)", "rainbow / радужный": "conic-gradient(red,orange,yellow,green,cyan,blue,violet,red)", "glitter / блёстки": "radial-gradient(circle,#fff 0 10%,transparent 15%) 0 0/9px 11px,#6743a5", "pearlescent / перламутровый": "conic-gradient(#eee,#d8c6f5,#b9e8e5,#f7d8df,#eee)", "glow in the dark": "radial-gradient(circle,#e4ffc2,#a8ef78,#74b749)", "picture disc / с рисунком": "conic-gradient(#b38c58,#333,#c9ad8b,#68513c,#b38c58)", "zoetrope": "repeating-conic-gradient(#eee 0 8deg,#222 8deg 20deg)", "clear with color / прозрачный с цветом": "radial-gradient(circle,#dc262699,#ffffff22 70%,#dc262688)", "black ice": "radial-gradient(circle,#111a,#7775,#111b)", "galaxy / галактика": "radial-gradient(ellipse at 30% 30%,#e879f9,transparent 45%),radial-gradient(ellipse at 70% 70%,#2563eb,transparent 50%),#19123b", "neon / неоновый": "radial-gradient(circle,#dfff00,#78ff00,#38b900)", "uv / ультрафиолетовый": "radial-gradient(circle,#b14cff,#6922ee,#39107e)", "прозрачный красный": "radial-gradient(circle,#dc262699,#dc262644,#dc2626aa)", "прозрачный розовый": "radial-gradient(circle,#ec489999,#ec489944,#ec4899aa)", "прозрачный оранжевый": "radial-gradient(circle,#f9731699,#f9731644,#f97316aa)", "прозрачный жёлтый": "radial-gradient(circle,#eab30899,#eab30844,#eab308aa)", "прозрачный янтарный": "radial-gradient(circle,#d9901699,#d9901644,#d99016aa)", "прозрачный зелёный": "radial-gradient(circle,#16a34a99,#16a34a44,#16a34aaa)", "прозрачный бирюзовый": "radial-gradient(circle,#22c7c999,#22c7c944,#22c7c9aa)", "прозрачный голубой": "radial-gradient(circle,#69bfff99,#69bfff44,#69bfffaa)", "прозрачный синий": "radial-gradient(circle,#2563eb99,#2563eb44,#2563ebaa)", "прозрачный фиолетовый": "radial-gradient(circle,#9333ea99,#9333ea44,#9333eaaa)"};
-        if (Object.hasOwn(specialColors, c)) return `background: ${grooves}, ${specialColors[c]};`;
-        if (Object.hasOwn(solidColors, c)) return `background: ${grooves}, radial-gradient(circle at center, ${solidColors[c]}bb, ${solidColors[c]} 65%, ${solidColors[c]}dd);`;
+        if (Object.prototype.hasOwnProperty.call(specialColors, c)) return `background: ${grooves}, ${specialColors[c]};`;
+        if (Object.prototype.hasOwnProperty.call(solidColors, c)) return `background: ${grooves}, radial-gradient(circle at center, ${solidColors[c]}bb, ${solidColors[c]} 65%, ${solidColors[c]}dd);`;
         if (/petrol|петрол|петроль|пэтрол|сине-зел[её]н|blue[- ]green|teal/.test(c)) return `background: ${grooves}, radial-gradient(circle at center, #00343d 0%, #005f6a 65%, #00464e 100%);`;
         if (c.includes('красн') || c.includes('red')) return `background: ${grooves}, radial-gradient(circle at center, #7f1d1d 0%, #dc2626 65%, #991b1b 100%);`;
         if (c.includes('син') || c.includes('голуб') || c.includes('blue')) return `background: ${grooves}, radial-gradient(circle at center, #1e3a8a 0%, #2563eb 65%, #1d4ed8 100%);`;
@@ -794,7 +863,9 @@
         $('syncDescription').textContent = live
           ? 'Изменения видны всем пользователям автоматически.' + (lastSync ? ' Обновлено: ' + lastSync.toLocaleTimeString('ru-RU') : '')
           : (sourceLabel ? sourceLabel + '. ' : '') + (cloudError || 'Ожидание сервера. Редактирование недоступно.');
-        $('retrySyncBtn').classList.toggle('hidden', live || initializingCloud || isWriting);
+        $('retrySyncBtn').disabled = initializingCloud || isWriting || refreshingCloud;
+        $('refreshIcon').classList.toggle('animate-spin', refreshingCloud);
+        $('refreshText').textContent = refreshingCloud ? 'Обновляем…' : 'Обновить';
       }
 
       function isOwnerUser(user) {
@@ -847,6 +918,26 @@
         }
       }
 
+      function finishRefresh(ok, message) {
+        if (!refreshingCloud) return;
+        refreshingCloud = false;
+        clearTimeout(refreshTimer);
+        refreshTimer = null;
+        showToast(message, ok ? '✓' : '!');
+        updateAuthUI();
+      }
+
+      async function refreshCatalog() {
+        if (refreshingCloud || initializingCloud || isWriting) return;
+        refreshingCloud = true;
+        updateAuthUI();
+        refreshTimer = setTimeout(() => {
+          finishRefresh(false, 'Сервер не ответил. Сохранённые данные не изменены.');
+        }, 15000);
+        await initFirebase();
+        if (cloudState === 'error') finishRefresh(false, cloudError || 'Не удалось обновить каталог');
+      }
+
       function startCloudListener() {
         if (!firebaseModules) return;
         unsubscribeCloud?.();
@@ -862,13 +953,17 @@
             cloudState = 'live';
             cloudError = '';
             // Не выдаём неподтверждённую локальную запись за изменение на сервере.
-            if (!snap.metadata.hasPendingWrites) applyConfirmedSnapshot(snap);
+            if (!snap.metadata.hasPendingWrites) {
+              applyConfirmedSnapshot(snap);
+              finishRefresh(true, 'Каталог обновлён из общей базы');
+            }
           }
           updateAuthUI();
         }, (err) => {
           console.warn('Firestore listener:', err);
           cloudState = 'error';
           cloudError = readableCloudError(err);
+          finishRefresh(false, cloudError);
           updateAuthUI();
         });
       }
@@ -966,11 +1061,9 @@
       function updateGenreOptions() {
         const select = $('genreFilter');
         const current = select.value;
-        const genreSet = new Set();
-        records.forEach((r) => parseGenres(r.genre).forEach((g) => genreSet.add(g)));
-        const genres = [...genreSet].sort((a, b) => a.localeCompare(b, 'ru'));
+        const genres = parseGenres(records.flatMap((r) => parseGenres(r.genre))).sort((a, b) => a.localeCompare(b, 'ru'));
         select.innerHTML = '<option value="">Все жанры</option>' + genres.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
-        select.value = genres.includes(current) ? current : '';
+        select.value = genres.find((g) => g.toLowerCase() === current.toLowerCase()) || '';
       }
 
       function getFiltered() {
@@ -980,7 +1073,7 @@
 
         const list = records.filter((r) => {
           if (onlyFav && !r.favorite) return false;
-          if (genre && !parseGenres(r.genre).includes(genre)) return false;
+          if (genre && !parseGenres(r.genre).some((g) => g.toLowerCase() === genre.toLowerCase())) return false;
           if (q) {
             const hay = [r.artist, r.title, r.genre, r.label, r.catno, r.country, r.color, r.tracklist, r.notes].join(' ').toLowerCase();
             if (!hay.includes(q)) return false;
@@ -1040,7 +1133,7 @@
                 <h3 class="font-bold text-white truncate text-sm">${escapeHtml(r.title)}</h3>
                 <p class="text-xs text-zinc-400 truncate mt-0.5">${escapeHtml(r.artist)} · ${escapeHtml(r.year || '—')}</p>
                 ${r.rating ? `<div class="mt-1">${renderStarsHTML(r.rating, 'text-[11px]')}</div>` : ''}
-                ${parseGenres(r.genre).length ? `<div class="flex flex-wrap gap-1 mt-1.5">${parseGenres(r.genre).slice(0, 2).map((g) => `<span class="px-1.5 py-0.5 rounded bg-vinyl-card border border-vinyl-border text-[10px] text-zinc-300 truncate max-w-[120px]">${escapeHtml(g)}</span>`).join('')}</div>` : ''}
+                ${parseGenres(r.genre).length ? `<div class="flex flex-wrap gap-1 mt-1.5">${parseGenres(r.genre).map((g) => `<span class="px-1.5 py-0.5 rounded bg-vinyl-card border border-vinyl-border text-[10px] text-zinc-300 truncate max-w-[120px]">${escapeHtml(g)}</span>`).join('')}</div>` : ''}
                 <div class="mt-auto pt-3 flex items-center justify-between gap-2 text-xs">
                   <span class="text-zinc-500 truncate">${escapeHtml(r.color || 'Чёрный')}${tracksCount ? ` · ${tracksCount} тр.` : ''}</span>
                   <span class="font-semibold text-emerald-400 tabular-nums shrink-0">${r.price ? formatPrice(r.price) : '—'}</span>
@@ -1188,7 +1281,9 @@
         $('fArtist').value = rec?.artist || '';
         $('fTitle').value = rec?.title || '';
         $('fYear').value = rec?.year || '';
-        $('fGenre').value = rec?.genre || '';
+        $('fGenre').value = parseGenres(rec?.genre).join(', ');
+        $('fGenreCustom').value = '';
+        renderFormGenres();
         $('fCountry').value = rec?.country || '';
         $('fLabel').value = rec?.label || '';
         $('fCatno').value = rec?.catno || '';
@@ -1331,7 +1426,7 @@
                 artist: parts[0] || '',
                 title: parts.slice(1).join(' - ') || x.title || '',
                 year: x.year || '',
-                genre: x.genre?.[0] || '',
+                genre: parseGenres([...(x.genre || []), ...(x.style || [])]).join(', '),
                 country: x.country || '',
                 label: x.label?.[0] || '',
                 catno: x.catno || '',
@@ -1441,10 +1536,21 @@
         });
 
         $('addBtn').onclick = () => openForm(null);
-        $('retrySyncBtn').onclick = () => initFirebase();
+        $('retrySyncBtn').onclick = refreshCatalog;
+        $('fGenreSelect').onchange = (e) => {
+          if (e.target.value) addFormGenres(e.target.value);
+        };
+        $('fGenreAdd').onclick = addCustomGenre;
+        $('fGenreCustom').onkeydown = (e) => {
+          if (e.key === 'Enter' && !e.isComposing) {
+            e.preventDefault();
+            addCustomGenre();
+          }
+        };
         window.addEventListener('offline', () => {
           cloudState = 'offline';
           cloudError = 'Нет подключения к интернету. Редактирование недоступно.';
+          finishRefresh(false, cloudError);
           updateAuthUI();
         });
         window.addEventListener('online', () => {
@@ -1688,7 +1794,7 @@
             artist: $('fArtist').value.trim(),
             title: $('fTitle').value.trim(),
             year: $('fYear').value ? Number($('fYear').value) : '',
-            genre: parseGenres($('fGenre').value).join(', '),
+            genre: parseGenres([$('fGenre').value, $('fGenreCustom').value]).join(', '),
             country: $('fCountry').value.trim(),
             label: $('fLabel').value.trim(),
             catno: $('fCatno').value.trim(),
