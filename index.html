@@ -101,11 +101,7 @@
       transition: left 0.45s cubic-bezier(0.22, 1, 0.36, 1);
       box-shadow: inset 0 0 22px rgba(0,0,0,.62), 0 2px 6px rgba(0,0,0,.58), 0 0 0 1px rgba(255,255,255,.15);
     }
-    /* A vertical fan leaves two separate outlines even with identical colours.
-       Extra padding keeps the rims inside the artwork, without shrinking the cover. */
-    .vinyl-artwork.multi-disc {
-      padding-block: 5%;
-    }
+    /* Separate physical rims while keeping all discs on one horizontal axis. */
     .vinyl-artwork.multi-disc .vinyl-disc {
       box-shadow: inset 0 0 0 1px rgba(255,255,255,.36),
                   inset 0 0 14px rgba(0,0,0,.60),
@@ -124,7 +120,7 @@
     .record-card { min-width: 0; }
     /* Keep titles aligned regardless of disc count. The square cover is
        vertically centred in a reserved artwork area; absolutely positioned
-       discs use the same area, so their fan stays inside the card. */
+       discs use the same area and share the cover’s horizontal centreline. */
     .record-card .vinyl-artwork {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -776,8 +772,8 @@
           const visibleEdge = cover + (100 - cover) * (i + 1) / colors.length;
           const end = multiple ? visibleEdge - size : 100 - size;
           const rest = multiple ? Math.max(inside, end - Math.min(4, (100 - cover) / colors.length * 0.35)) : inside + (end - inside) * 0.78;
-          // A slight vertical fan keeps equal-colour discs from reading as one.
-          const top = multiple ? 40 + 20 * i / (colors.length - 1) : 50;
+          // All discs slide horizontally along the same centreline as a single LP.
+          const top = 50;
           const css = '--disc-in:' + inside + '%;--disc-rest:' + rest + '%;--disc-out:' + end + '%;--disc-top:' + top + '%;--disc-layer:' + (colors.length - i) + ';--disc-delay:' + Math.min(i * 90, 600) + 'ms;';
           return `<div class="${detail ? 'detail-vinyl-wrap' : 'card-vinyl'} vinyl-disc" aria-label="Диск ${i+1}: ${escapeHtml(color)}" title="Диск ${i+1}: ${escapeHtml(color)}" style="${css}${getVinylStyle(color)}">
             <div class="${detail ? 'detail-vinyl-spin ' : ''}absolute inset-0 rounded-full vinyl-sheen"></div>
