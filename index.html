@@ -768,10 +768,14 @@
         const inside = (cover - size) / 2;
         return colors.map((color, i) => {
           const multiple = colors.length > 1;
-          // Evenly space the visible rims, rather than the hidden centres.
-          const visibleEdge = cover + (100 - cover) * (i + 1) / colors.length;
+          // Distribute the visible width equally between discs in both states.
+          // Moving every disc by the same amount made the first rim narrower.
+          const span = 100 - cover;
+          const progress = (i + 1) / colors.length;
+          const visibleEdge = cover + span * progress;
           const end = multiple ? visibleEdge - size : 100 - size;
-          const rest = multiple ? Math.max(inside, end - Math.min(4, (100 - cover) / colors.length * 0.35)) : inside + (end - inside) * 0.78;
+          const restSpan = span - Math.min(4, span * 0.12);
+          const rest = multiple ? cover + restSpan * progress - size : inside + (end - inside) * 0.78;
           // All discs slide horizontally along the same centreline as a single LP.
           const top = 50;
           const css = '--disc-in:' + inside + '%;--disc-rest:' + rest + '%;--disc-out:' + end + '%;--disc-top:' + top + '%;--disc-layer:' + (colors.length - i) + ';--disc-delay:' + Math.min(i * 90, 600) + 'ms;';
