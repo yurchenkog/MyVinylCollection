@@ -272,22 +272,21 @@
     ::-webkit-scrollbar-thumb:hover { background: #434357; }
   
     /* Cloud overview / catalogue filters: independent of data-provider logic. */
-    .cloud-overview{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px;align-items:center}
+    .cloud-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:12px;align-items:center}
     .cloud-provider{display:flex;align-items:center;gap:12px;min-width:0;border:1px solid #2b2b34;border-radius:12px;padding:12px;background:#1a1a21;min-height:84px}
-    .cloud-provider[data-active="true"]{border-color:rgba(245,158,11,.38);background:linear-gradient(115deg,rgba(245,158,11,.055),#1a1a21 70%)}
     .cloud-symbol{width:37px;height:37px;display:grid;place-items:center;flex:none;border-radius:10px;background:#24242b}
     .cloud-symbol svg{width:23px;height:23px}.firebase-symbol{background:#332820}.yandex-symbol{background:#233044}
-    .cloud-information{min-width:0}.cloud-title{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:#fafafa;line-height:1.2}.cloud-active{font-weight:600;font-size:10px;color:#f5c46b;background:#3b3020;border-radius:5px;padding:3px 6px}
-    .cloud-active[hidden],.filter-badge[hidden],.filter-advanced[hidden],.filter-reset[hidden]{display:none!important}
+    .cloud-information{min-width:0}.cloud-title{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:#fafafa;line-height:1.2}
+    .filter-badge[hidden],.filter-advanced[hidden],.filter-reset[hidden]{display:none!important}
     .cloud-state{display:flex;align-items:center;gap:7px;margin-top:6px;font-size:12px;color:#dddde4;font-weight:600}.cloud-dot{width:8px;height:8px;flex:none;border-radius:50%;background:#a1a1aa}.cloud-dot[data-state="online"]{background:#34d399}.cloud-dot[data-state="waiting"],.cloud-dot[data-state="api"]{background:#fbbf24}.cloud-dot[data-state="error"]{background:#fb7185}
-    .cloud-detail{font-size:11px;color:#9393a0;margin-top:4px;line-height:1.45;overflow-wrap:anywhere}.cloud-note{font-size:11px;color:#a1a1aa;line-height:1.5;margin:10px 0 0 1px}
+    .local-small-btn{background:#24242b;color:#e4e4e7;border:1px solid #44444f;border-radius:8px;padding:6px 9px;font-size:12px;cursor:pointer}.local-queue-row{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #333}.local-dialog{background:#1a1a21;color:#eee;border:1px solid #35353e;border-radius:16px;padding:20px;width:min(92vw,560px);max-height:80vh;overflow:auto}.local-dialog::backdrop{background:#000a} .cloud-detail{font-size:11px;color:#9393a0;margin-top:4px;line-height:1.45;overflow-wrap:anywhere}.cloud-note{font-size:11px;color:#a1a1aa;line-height:1.5;margin:10px 0 0 1px}
     .filter-toolbar{display:grid;grid-template-columns:minmax(190px,1fr) minmax(110px,150px) minmax(128px,174px) auto auto;gap:8px;align-items:center}
     .filter-control{min-width:0;max-width:100%;height:42px;border:1px solid #2d2d36;border-radius:10px;background:#1e1e26;color:#e4e4e7;font-size:13px;padding:0 12px;outline:none;transition:border-color .15s,background .15s}.filter-control:focus-visible{border-color:#f59e0b;outline:2px solid rgba(245,158,11,.16);outline-offset:1px}.filter-control::placeholder{color:#71717a}.filter-search input{padding-left:38px}.filter-expand{display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;cursor:pointer;font-weight:600}.filter-expand svg{width:17px;height:17px;flex:none}.filter-expand[aria-expanded="true"]{border-color:#c08322;color:#fbbf24;background:#29251f}.filter-badge{display:grid;place-items:center;min-width:18px;height:18px;padding:0 3px;border-radius:5px;background:#f59e0b;color:#18181b;font-size:10px}.filter-view{height:42px;justify-content:center;flex-shrink:0}
     .filter-advanced{border-top:1px solid #2d2d36;margin-top:14px;padding-top:14px}.filter-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 12px}.filter-field{display:flex;flex-direction:column;gap:6px;color:#a1a1aa;font-size:12px;min-width:0;margin:0;padding:0;border:0}.filter-field legend{margin-bottom:6px;padding:0}.filter-field .filter-control{width:100%;height:38px}.filter-range{display:flex;gap:6px;align-items:center;min-width:0}.filter-range input{width:0!important;flex:1;min-width:0;padding:0 8px;appearance:textfield}.filter-range input::-webkit-outer-spin-button,.filter-range input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
     .filter-flags{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:14px}.filter-check{display:flex;align-items:center;gap:7px;color:#d4d4d8;font-size:13px;cursor:pointer}.filter-check input{accent-color:#f59e0b;width:16px;height:16px}
     .filter-summary{display:flex;align-items:center;gap:9px;min-height:24px;margin-top:11px;flex-wrap:wrap}.filter-result{font-size:12px;font-weight:600;color:#d4d4d8;white-space:nowrap}.filter-chips{display:flex;gap:5px;flex-wrap:wrap;min-width:0;flex:1}.filter-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #3e3524;border-radius:6px;background:#2b251e;color:#f1ce8a;font-size:11px;line-height:1.3;padding:4px 7px;max-width:100%;overflow-wrap:anywhere}.filter-chip:hover{border-color:#f59e0b}.filter-reset{font-size:12px;color:#a1a1aa;white-space:nowrap;padding:3px 0}.filter-reset:hover{color:#fbbf24}
     @media(max-width:1050px){.filter-toolbar{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto}.filter-search{grid-column:1/-1}.filter-fields{grid-template-columns:repeat(3,minmax(0,1fr))}}
-    @media(max-width:640px){.cloud-overview{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.cloud-provider{flex-direction:column;align-items:flex-start;gap:7px;min-height:122px;padding:10px}.cloud-symbol{width:29px;height:29px}.cloud-symbol svg{width:19px;height:19px}.cloud-overview #retrySyncBtn{grid-column:1/-1}.cloud-title{font-size:12px;gap:5px}.cloud-active{font-size:9px}.cloud-information{width:100%}.cloud-state{font-size:11px}.cloud-detail{font-size:10px}.filter-toolbar{grid-template-columns:1fr 1fr}.filter-search{grid-column:1/-1}.filter-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.filter-toolbar .filter-control{width:100%;font-size:12px}.filter-view{width:100%}.filter-summary{gap:7px}.filter-chips{order:3;flex-basis:100%}}
+    @media(max-width:640px){.cloud-overview{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.cloud-provider{flex-direction:column;align-items:flex-start;gap:7px;min-height:122px;padding:10px}.cloud-symbol{width:29px;height:29px}.cloud-symbol svg{width:19px;height:19px}.cloud-overview #retrySyncBtn{grid-column:auto;align-self:stretch}.cloud-title{font-size:12px;gap:5px}.cloud-information{width:100%}.cloud-state{font-size:11px}.cloud-detail{font-size:10px}.filter-toolbar{grid-template-columns:1fr 1fr}.filter-search{grid-column:1/-1}.filter-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.filter-toolbar .filter-control{width:100%;font-size:12px}.filter-view{width:100%}.filter-summary{gap:7px}.filter-chips{order:3;flex-basis:100%}}
 </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-amber-500/30 selection:text-amber-200 overflow-x-hidden">
@@ -333,6 +332,7 @@
           <div id="dataMenu" class="hidden absolute right-0 mt-2 w-60 rounded-2xl bg-vinyl-surface border border-vinyl-border shadow-2xl shadow-black/70 p-1.5 z-40">
             <button id="openImportSourcesBtn" type="button" class="owner-only hidden w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-amber-300 font-medium transition">🌐 Импорт из открытых баз</button>
             <button id="exportJsonBtn" type="button" class="w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-zinc-200 transition">⬇ Экспорт JSON</button>
+            <button id="exportZipBtn" type="button" class="w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-zinc-200">⬇ Резервная копия ZIP</button>
             <button id="exportCsvBtn" type="button" class="w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-zinc-200 transition">⬇ Экспорт CSV (Excel)</button>
             <label class="owner-only hidden block w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-zinc-200 cursor-pointer transition">
               ⬆ Импорт JSON
@@ -356,12 +356,12 @@
   </header>
 
   <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-    <section class="rounded-2xl bg-vinyl-surface border border-vinyl-border p-3 sm:p-4" aria-label="Облачные базы">
+    <section class="rounded-2xl bg-vinyl-surface border border-vinyl-border p-3 sm:p-4" aria-label="Хранилища коллекции">
       <div class="cloud-overview">
         <div id="firebaseStatusCard" class="cloud-provider" data-active="true">
           <div class="cloud-symbol firebase-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 18 7.5 3l4 7 3-5L20 18l-7.5 4L5 18Z" fill="#ffb72b"/><path d="m5 18 8.5-9 6.5 9-7.5 4L5 18Z" fill="#f97316"/></svg></div>
           <div class="cloud-information">
-            <div class="cloud-title"><strong>Firebase</strong><span id="firebaseActive" class="cloud-active">Активная</span></div>
+            <div class="cloud-title"><strong>Firebase</strong></div>
             <div class="cloud-state"><span id="firebaseDot" class="cloud-dot" data-state="waiting"></span><span id="firebaseStatus">Подключение…</span></div>
             <div id="firebaseDetail" class="cloud-detail">Проверяем соединение</div>
           </div>
@@ -369,10 +369,14 @@
         <div id="ydbStatusCard" class="cloud-provider" data-active="false">
           <div class="cloud-symbol yandex-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M7 5h10M7 19h10" stroke="#7aa9ff" stroke-width="2" stroke-linecap="round"/><path d="M5 8h14v8H5z" stroke="#7aa9ff" stroke-width="1.7" rx="2"/><path d="M8 12h8" stroke="#7aa9ff" stroke-width="2" stroke-linecap="round"/></svg></div>
           <div class="cloud-information">
-            <div class="cloud-title"><strong>Яндекс YDB</strong><span id="ydbActive" class="cloud-active" hidden>Активная</span></div>
+            <div class="cloud-title"><strong>Яндекс YDB</strong></div>
             <div class="cloud-state"><span id="ydbDot" class="cloud-dot" data-state="waiting"></span><span id="ydbStatus">Подключение…</span></div>
             <div id="ydbDetail" class="cloud-detail">Проверяем соединение</div>
           </div>
+        </div>
+        <div class="cloud-provider">
+          <div class="cloud-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#a1d6b8" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 14h18M7 17h1m3 0h1"/></svg></div>
+          <div class="cloud-information"><div class="cloud-title"><strong>Локальная БД</strong></div><div class="cloud-state"><span id="localDot" class="cloud-dot" data-state="waiting"></span><span id="localStatus">Проверка…</span></div><div id="localDetail" class="cloud-detail">IndexedDB</div><button id="localQueueBtn" type="button" class="local-small-btn" hidden>Очередь изменений</button></div>
         </div>
         <button id="retrySyncBtn" type="button" class="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-vinyl-card border border-vinyl-border text-sm font-medium text-zinc-200 hover:border-amber-500 hover:text-amber-300 disabled:opacity-50 disabled:cursor-not-allowed transition" aria-label="Обновить каталог и проверить второе облако">
           <svg id="refreshIcon" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 5v5h-5M4 19v-5h5M4.6 9a8 8 0 0 1 13.2-3L20 10M4 14l2.2 4A8 8 0 0 0 19.4 15"/></svg>
@@ -743,6 +747,7 @@
     </div>
   </div>
 
+  <dialog id="localQueueDialog" class="local-dialog"><div style="display:flex;justify-content:space-between;gap:12px"><strong>Локальные изменения</strong><button id="localQueueClose" class="local-small-btn">Закрыть</button></div><p style="font-size:12px;color:#a1a1aa;margin:12px 0">Конфликт не перезаписывает облако. Скачайте ZIP перед отменой локальной версии.</p><div id="localQueueList"></div><button id="localQueueExport" class="local-small-btn" style="margin-top:12px">Скачать резервную копию ZIP</button></dialog>
   <script>
     (function () {
       const STORAGE_KEY = 'vinylvault_records_v4';
@@ -1286,11 +1291,168 @@
         catch (_) { /* Облачная запись уже подтверждена; локальный кэш необязателен. */ }
       }
 
+      // IndexedDB holds confirmed snapshots and a durable, provider-bound outbox.
+      let localDB=null, localReady=false, localProblem='', localSnapshot=null, localQueue=[], localIdentitySeen='', localFlushing=false, localFormBase=null, localDeleteBase=null, localFlushTimer=null;
+      const localOwner=()=>isOwner&&cloudUser?.uid&&(!yandexMode||yandexSession&&Date.now()<yandexSession.expiresAt)?(yandexMode?'ydb:':'firebase:')+cloudUser.uid:'';
+      const localEqual=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
+      const localKey=(owner,id)=>JSON.stringify([owner,id]);
+      const localReq=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+      const localDone=t=>new Promise((resolve,reject)=>{t.oncomplete=resolve;t.onabort=t.onerror=()=>reject(t.error||new Error('Ошибка IndexedDB'));});
+      function localOpen(){
+        return new Promise((resolve,reject)=>{
+          if(!globalThis.indexedDB)return reject(new Error('IndexedDB недоступна'));
+          const r=indexedDB.open('my-vinyl-collection-local',1);
+          r.onupgradeneeded=()=>{r.result.createObjectStore('snapshot');r.result.createObjectStore('outbox',{keyPath:'key'});};
+          r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(new Error('Закройте старые вкладки'));
+        });
+      }
+      async function localRead(){
+        const t=localDB.transaction(['snapshot','outbox'],'readonly'), done=localDone(t);
+        const [snapshot,queue]=await Promise.all([localReq(t.objectStore('snapshot').get('confirmed')),localReq(t.objectStore('outbox').getAll())]);await done;
+        return {snapshot,queue};
+      }
+      async function localSaveSnapshot(snapshot){
+        if(!localReady)return;
+        try{const t=localDB.transaction('snapshot','readwrite'),done=localDone(t);t.objectStore('snapshot').put(snapshot,'confirmed');await done;}
+        catch(e){localProblem='Не удалось сохранить копию: '+e.message;paintLocalStatus();}
+      }
+      function localView(){
+        if(!localSnapshot)return;
+        const map=new Map(localSnapshot.records.map(r=>[r.id,r]));
+        for(const q of localQueue.filter(q=>q.owner===localOwner())){if(q.desired)map.set(q.id,q.desired);else map.delete(q.id);}
+        records=[...map.values()];
+      }
+      function localIdentityChanged(){
+        if(!localReady)return;
+        const owner=localOwner();
+        if(owner===localIdentitySeen)return;
+        localIdentitySeen=owner;localView();render();scheduleLocalFlush();
+      }
+      function paintLocalStatus(){
+        if(!$('localDot'))return;
+        $('localDot').dataset.state=localReady&&!localProblem?'online':localProblem?'error':'waiting';
+        $('localStatus').textContent=localReady&&!localProblem?'Доступна':localProblem?'Недоступна':'Проверка…';
+        const mine=localQueue.filter(q=>q.owner===localOwner()),conflicts=mine.filter(q=>q.conflict).length;
+        $('localDetail').textContent=localProblem||((localSnapshot?.records.length??records.length)+' релизов · '+mine.length+' в очереди'+(conflicts?' · конфликтов: '+conflicts:'')+(localQueue.length>mine.length?' · есть изменения другого входа':''));
+        $('localQueueBtn').hidden=mine.length===0;
+      }
+      async function initLocal(){
+        try{
+          localDB=await localOpen();
+          localDB.onversionchange=()=>{localDB.close();localReady=false;localProblem='Обновите страницу';updateAuthUI();};
+          const saved=await localRead();
+          localSnapshot=saved.snapshot||{records:records.slice(),time:0};
+          localQueue=saved.queue;localReady=true;
+          if(!saved.snapshot)await localSaveSnapshot(localSnapshot);
+          localView();render();
+        }catch(e){localProblem=e.message||'Локальная база недоступна';}
+        updateAuthUI();
+      }
+      function localLock(fn){if(!navigator.locks)throw new Error('В этом браузере очередь недоступна');return navigator.locks.request('vinyl-outbox-v1',fn);}
+      async function localStage(id,desired,expected){
+        const owner=localOwner();
+        if(!localReady||!owner)throw new Error('Нужен вход редактора и локальная база');
+        if(desired&&new TextEncoder().encode(JSON.stringify(desired)).length>750*1024)throw new Error('Запись слишком большая. Используйте URL обложки.');
+        return localLock(async()=>{
+          if(owner!==localOwner())throw new Error('Вход изменился');
+          const t=localDB.transaction('outbox','readwrite'),done=localDone(t),store=t.objectStore('outbox'),key=localKey(owner,id);
+          const existing=await localReq(store.get(key));
+          const current=existing?existing.desired:(localSnapshot?.records.find(r=>r.id===id)||null);
+          if(!localEqual(current,expected)){await done;throw new Error('Запись изменилась. Откройте её заново.');}
+          if(existing?.conflict){await done;throw new Error('Сначала разрешите конфликт в очереди.');}
+          const base=existing?existing.base:current;
+          if(localEqual(base,desired))store.delete(key);
+          else store.put({key,owner,id,base,desired,time:Date.now(),conflict:false});
+          await done;
+          localQueue=(await localRead()).queue;localView();render();paintLocalStatus();return {queued:true};
+        });
+      }
+      function scheduleLocalFlush(){
+        if(!localReady||localFlushing||isWriting||cloudState!=='live'||!navigator.onLine||!localOwner()||!localQueue.some(q=>q.owner===localOwner()&&!q.conflict))return;
+        clearTimeout(localFlushTimer);localFlushTimer=setTimeout(()=>flushLocalQueue().catch(e=>console.warn('Очередь:',e)),100);
+      }
+      async function localRemote(q){
+        if(yandexMode){
+          const remote=localSnapshot?.records.find(r=>r.id===q.id)||null;
+          if(localEqual(remote,q.desired))return true;
+          if(!localEqual(remote,q.base))return false;
+          const revision=yandexRevisions.get(q.id);
+          if(q.base&&!revision)return false;
+          if(q.desired)await yandexRequest(q.base?'update':'create',{record:q.desired,...(q.base?{revision}:{})});
+          else await yandexRequest('delete',{id:q.id,revision});
+          return true;
+        }
+        const {fsMod,colRef}=firebaseModules;
+        return fsMod.runTransaction(cloudDb,async tx=>{
+          const ref=fsMod.doc(colRef,q.id),doc=await tx.get(ref),remote=doc.exists()?normalizeRecord(doc.data(),q.id):null;
+          if(localEqual(remote,q.desired))return true;
+          if(!localEqual(remote,q.base))return false;
+          if(q.desired){if(q.base)tx.update(ref,q.desired);else tx.set(ref,q.desired);}else tx.delete(ref);
+          return true;
+        });
+      }
+      async function flushLocalQueue(){
+        if(!localReady||localFlushing||isWriting||cloudState!=='live'||!navigator.onLine||!localOwner())return;
+        const owner=localOwner();localFlushing=true;isWriting=true;updateAuthUI();
+        let sent=0,stopped=false;
+        try{await localLock(async()=>{
+          localQueue=(await localRead()).queue;
+          for(const q of localQueue.filter(q=>q.owner===owner&&!q.conflict)){
+            if(owner!==localOwner()||!navigator.onLine||cloudState!=='live')break;
+            if(yandexMode&&!(await loadYandexRecords())){stopped=true;break;}
+            let ok;
+            try{ok=await localRemote(q);}catch(e){if(e.httpStatus===409)ok=false;else{stopped=true;showToast('Очередь сохранена: '+e.message,'!');break;}}
+            const t=localDB.transaction(['outbox','snapshot'],'readwrite'),done=localDone(t),out=t.objectStore('outbox');
+            if(!ok){q.conflict=true;out.put(q);}
+            else{
+              const map=new Map(localSnapshot.records.map(r=>[r.id,r]));
+              const observed=map.get(q.id)||null;
+              if(localEqual(observed,q.base)||localEqual(observed,q.desired)){if(q.desired)map.set(q.id,q.desired);else map.delete(q.id);}
+              localSnapshot={records:[...map.values()],time:Date.now()};t.objectStore('snapshot').put(localSnapshot,'confirmed');out.delete(q.key);sent++;
+            }
+            await done;localQueue=(await localRead()).queue;localView();render();paintLocalStatus();
+          }
+        });}catch(e){stopped=true;showToast('Очередь сохранена: '+e.message,'!');}
+        finally{localFlushing=false;isWriting=false;updateAuthUI();if(sent){showToast('Синхронизировано изменений: '+sent);if(yandexMode&&!stopped)loadYandexRecords();}}
+      }
+      async function showLocalQueue(){
+        if(!localOwner()||!localReady)return;
+        localQueue=(await localRead()).queue;
+        const mine=localQueue.filter(q=>q.owner===localOwner());
+        const panel=$('localQueueList');panel.replaceChildren();
+        for(const q of mine){
+          const line=document.createElement('div');line.className='local-queue-row';
+          const title=document.createElement('span');title.textContent=(q.conflict?'Конфликт · ':'Ожидает · ')+(q.desired||q.base)?.title;line.append(title);
+          const btn=document.createElement('button');btn.textContent='Отменить локальное изменение';btn.className='local-small-btn';
+          btn.onclick=async()=>{if(!confirm('Отменить локальное изменение? Облачная запись не будет изменена.'))return;try{await localLock(async()=>{const t=localDB.transaction('outbox','readwrite'),done=localDone(t),store=t.objectStore('outbox'),current=await localReq(store.get(q.key));if(current&&(current.time!==q.time||!localEqual(current.desired,q.desired))){await done;throw new Error('Изменение обновилось. Откройте очередь заново.');}store.delete(q.key);await done;});localQueue=(await localRead()).queue;localView();render();paintLocalStatus();await showLocalQueue();}catch(e){showToast(e.message,'!');}};line.append(btn);panel.append(line);
+        }
+        if(!mine.length)panel.textContent='Нет ожидающих изменений.';
+        if(!$('localQueueDialog').open)$('localQueueDialog').showModal();
+      }
+      // ZIP (stored, UTF-8 filenames, CRC32); no external dependencies.
+      function localZip(files){
+        const encoder=new TextEncoder(), chunks=[],central=[];let offset=0;
+        const crc=bytes=>{let c=0xffffffff;for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;};
+        for(const file of files){const name=encoder.encode(file.name),data=file.data,sum=crc(data),h=new Uint8Array(30),v=new DataView(h.buffer);v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(6,0x800,true);v.setUint32(14,sum,true);v.setUint32(18,data.length,true);v.setUint32(22,data.length,true);v.setUint16(26,name.length,true);chunks.push(h,name,data);
+          const c=new Uint8Array(46),d=new DataView(c.buffer);d.setUint32(0,0x02014b50,true);d.setUint16(4,20,true);d.setUint16(6,20,true);d.setUint16(8,0x800,true);d.setUint32(16,sum,true);d.setUint32(20,data.length,true);d.setUint32(24,data.length,true);d.setUint16(28,name.length,true);d.setUint32(42,offset,true);central.push(c,name);offset+=h.length+name.length+data.length;}
+        const end=new Uint8Array(22),v=new DataView(end.buffer);v.setUint32(0,0x06054b50,true);v.setUint16(8,files.length,true);v.setUint16(10,files.length,true);v.setUint32(12,central.reduce((n,a)=>n+a.length,0),true);v.setUint32(16,offset,true);return new Blob([...chunks,...central,end],{type:'application/zip'});
+      }
+      async function exportLocalZip(){
+        if(localReady){localQueue=(await localRead()).queue;localView();}
+        const encoder=new TextEncoder(), files=[],manifest=[];const encode=(name,v)=>files.push({name,data:encoder.encode(JSON.stringify(v,null,2))});
+        encode('catalog.json',records);encode('confirmed.json',localSnapshot?.records||records);encode('pending.json',localQueue.filter(q=>q.owner===localOwner()));
+        let cache;try{cache=await caches.open(COVER_CACHE);}catch(_){}
+        const seen=new Set();for(const r of records){if(!r.cover||seen.has(r.cover))continue;seen.add(r.cover);if(!coverCacheAllowed(r.cover)||!cache)continue;
+          try{const hit=await cache.match(coverCacheKey(r.cover,640))||await cache.match(coverCacheKey(r.cover,1440))||await cache.match(coverCacheKey(r.cover,160));if(!hit)continue;const data=new Uint8Array(await hit.arrayBuffer()),name='covers/'+manifest.length+'.webp';files.push({name,data});manifest.push({url:r.cover,file:name});}catch(_){}}
+        encode('covers.json',manifest);downloadFile(localZip(files),'vinyl-backup.zip','application/zip');showToast('Архив сохранён · обложек: '+manifest.length);
+      }
+
       function canWrite() {
-        return cloudEnabled && cloudState === 'live' && isOwner && cloudUser && (yandexMode ? yandexSession && Date.now()<yandexSession.expiresAt : firebaseModules) && !authBusy;
+        return !authBusy && Boolean(localOwner()) && (cloudEnabled && cloudState==='live' && (yandexMode||firebaseModules) || localReady && navigator.locks && (yandexMode||firebaseModules));
       }
 
       function updateAuthUI() {
+        localIdentityChanged();paintLocalStatus();
         document.querySelectorAll('.owner-only').forEach((el) => el.classList.toggle('hidden', !isOwner));
         $('authBtn').textContent = cloudUser ? 'Выйти' : 'Вход редактора';
         $('authBtn').disabled = isWriting || authBusy;
@@ -1306,7 +1468,7 @@
         if(!isOwner) $('spotifyCoverToken').value='';
         const disabled = !canWrite() || isWriting;
         for (const id of ['addBtn', 'seedCloudBtn', 'importJsonInput', 'openImportSourcesBtn', 'confirmDeleteBtn', 'detailEditBtn', 'detailDeleteBtn', 'detailCoverBtn', 'findCoverBtn']) {
-          if ($(id)) $(id).disabled = disabled || (yandexMode && ['seedCloudBtn','importJsonInput'].includes(id));
+          if ($(id)) $(id).disabled = disabled || (['seedCloudBtn','importJsonInput'].includes(id) && (yandexMode||cloudState!=='live'||localQueue.some(q=>q.owner===localOwner()))) || (['findCoverBtn','detailCoverBtn','openImportSourcesBtn'].includes(id)&&!navigator.onLine);
         }
         const submit = $('recordForm').querySelector('[type="submit"]');
         if (submit) {
@@ -1319,7 +1481,8 @@
         $('syncStatus').textContent = live ? (yandexMode ? 'Яндекс YDB · онлайн' : 'Firebase · онлайн') : bad ? 'Не удалось подключиться к общей базе' : 'Подключение к общему каталогу…';
         $('syncDescription').textContent = live
           ? (isWriting ? 'Сохранение изменений в активной базе…' : 'Обмен между облаками выполняется по расписанию.')
-          : (sourceLabel ? sourceLabel + '. ' : '') + (cloudError || 'Ожидание сервера. Редактирование недоступно.');
+          : (sourceLabel ? sourceLabel + '. ' : '') + (cloudError || 'Ожидание сервера.');
+        if(!live&&canWrite())$('syncDescription').textContent='Локальный режим · изменения будут отправлены при восстановлении связи.';
         $('retrySyncBtn').disabled = initializingCloud || isWriting || refreshingCloud;
         $('refreshIcon').classList.toggle('animate-spin', refreshingCloud);
         $('refreshText').textContent = refreshingCloud ? 'Обновляем…' : 'Обновить';
@@ -1330,23 +1493,22 @@
         for(const provider of ['firebase','ydb']) {
           const isActive=provider===active;
           $(provider+'StatusCard').dataset.active=String(isActive);
-          $(provider+'Active').hidden=!isActive;
           let status=secondaryCloud[provider];
           if(isActive) {
             status=cloudState==='live'?{state:'online',text:'Онлайн',detail:lastSync?'Данные обновлены в '+lastSync.toLocaleTimeString('ru-RU'):'Связь подтверждена'}:
-              cloudState==='error'?{state:'error',text:'Нет подключения',detail:cloudError||'Ошибка доступа к базе'}:
+              cloudState==='error'?{state:'error',text:'Офлайн',detail:cloudError||'Ошибка доступа к базе'}:
               cloudState==='offline'?{state:'error',text:'Офлайн',detail:'Последняя сохранённая копия'}:
               {state:'waiting',text:'Подключение…',detail:'Ожидаем подтверждение сервера'};
           }
           $(provider+'Dot').dataset.state=status.state;
-          $(provider+'Status').textContent=status.text;
+          $(provider+'Status').textContent=status.state==='online'?'Онлайн':status.state==='waiting'?'Проверка…':'Офлайн';
           $(provider+'Detail').textContent=status.detail;
         }
       }
       async function probeOtherCloud(force=false) {
         const provider=yandexMode?'firebase':'ydb';
         if(!force&&secondaryProbeInFlight&&secondaryProbeMode===provider)return;
-        if(!navigator.onLine){secondaryCloud[provider]={state:'error',text:'Нет сети',detail:'Проверка недоступна'};paintCloudOverview();return;}
+        if(!navigator.onLine){secondaryCloud[provider]={state:'error',text:'Офлайн',detail:'Проверка недоступна'};paintCloudOverview();return;}
         const token=++secondaryProbe;secondaryProbeInFlight=true;secondaryProbeMode=provider;
         secondaryCloud[provider]={state:'waiting',text:'Проверяем…',detail:'Запрос доступности'};paintCloudOverview();
         let result;
@@ -1356,15 +1518,15 @@
             const response=await fetch(YANDEX_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'health'}),cache:'no-store',signal:AbortSignal.timeout(8000)});
             let data;try{data=await response.json();}catch(_){}
             if(!response.ok||data?.status!=='ok')throw new Error('HTTP '+response.status);
-            result={state:'api',text:'API доступен',detail:'Войдите через Яндекс ID для проверки базы · '+time()};
+            result={state:'online',text:'Онлайн',detail:'Сервер отвечает · чтение без входа не проверено · '+time()};
           }else{
             const url='https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(FIREBASE_CONFIG.projectId)+'/databases/(default)/documents/'+encodeURIComponent(CLOUD_COLLECTION)+'?pageSize=1&mask.fieldPaths=id';
             const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(8000)});
-            if(response.status===401||response.status===403) result={state:'api',text:'Чтение не подтверждено',detail:'Доступ ограничен или требуется вход · '+time()};
+            if(response.status===401||response.status===403) result={state:'error',text:'Офлайн',detail:'Доступ ограничен или требуется вход · '+time()};
             else if(!response.ok)throw new Error('HTTP '+response.status);
             else {const payload=await response.json();if(payload?.error)throw new Error('Ответ Firestore');result={state:'online',text:'Онлайн',detail:'Чтение подтверждено · '+time()};}
           }
-        }catch(e){result={state:'error',text:'Нет подключения',detail:'Проверка не прошла · '+new Date().toLocaleTimeString('ru-RU')};}
+        }catch(e){result={state:'error',text:'Офлайн',detail:'Проверка не прошла · '+new Date().toLocaleTimeString('ru-RU')};}
         if(token!==secondaryProbe)return;
         secondaryProbeInFlight=false;secondaryCloud[provider]=result;paintCloudOverview();
       }
@@ -1403,6 +1565,7 @@
         const oldDetail = detailId && records.find((r) => r.id === detailId);
         records = next;
         cacheConfirmedRecords();
+        localSnapshot={records:next,time:Date.now()};localSaveSnapshot(localSnapshot);localView();paintLocalStatus();scheduleLocalFlush();
         sourceLabel = 'Последняя сохранённая копия облака';
         lastSync = new Date();
         render();
@@ -1437,7 +1600,7 @@
         let answer;try{answer=await response.json();}catch(_){throw new Error('Яндекс API HTTP '+response.status);}
         if(!response.ok||answer.status!=='ok'){
           if(response.status===401&&authenticated){leaveYandex(false);initFirebase();}
-          throw new Error(answer.message||'Яндекс API HTTP '+response.status);
+          const error=new Error(answer.message||'Яндекс API HTTP '+response.status);error.httpStatus=response.status;throw error;
         }
         return answer;
       }
@@ -1605,7 +1768,8 @@
         isWriting = true;
         updateAuthUI();
         try {
-          await action();
+          const result=await action();
+          if(result?.queued){showToast('Сохранено локально · очередь синхронизации');return true;}
           if (yandexMode) await loadYandexRecords();
           // Firebase разрешает промис записи лишь после подтверждения сервером.
           showToast(successMessage);
@@ -1616,11 +1780,12 @@
           return false;
         } finally {
           isWriting = false;
-          updateAuthUI();
+          updateAuthUI();scheduleLocalFlush();
         }
       }
 
       async function upsertCloudRecord(rec, isEditing) {
+        if(localReady&&navigator.locks)return localStage(rec.id,rec,isEditing?localFormBase:null);
         if(yandexMode) return yandexRequest(isEditing?'update':'create', {record:rec, ...(isEditing?{revision:yandexFormRevision}:{})});
         const { fsMod, colRef } = firebaseModules;
         const ref = fsMod.doc(colRef, rec.id);
@@ -1630,12 +1795,14 @@
       }
 
       async function deleteCloudRecord(id) {
+        if(localReady&&navigator.locks)return localStage(id,null,localDeleteBase);
         if(yandexMode) return yandexRequest('delete',{id,revision:yandexDeleteRevision});
         const { fsMod, colRef } = firebaseModules;
         await fsMod.deleteDoc(fsMod.doc(colRef, String(id)));
       }
 
       async function importCloudRecords(items) {
+        if(cloudState!=='live'||localQueue.some(q=>q.owner===localOwner()))throw new Error('Сначала подключитесь и завершите очередь.');
         if(yandexMode) throw new Error('Пакетный импорт пока доступен только через Firebase.');
         const { fsMod, colRef } = firebaseModules;
         const batch = fsMod.writeBatch(cloudDb);
@@ -1644,6 +1811,7 @@
       }
 
       async function migrateLegacyRecords() {
+        if(cloudState!=='live'||localQueue.some(q=>q.owner===localOwner()))throw new Error('Сначала подключитесь и завершите очередь.');
         if(yandexMode) throw new Error('Перенос локального каталога пока доступен только через Firebase.');
         const { fsMod, colRef } = firebaseModules;
         const items = validateImport(legacyRecords);
@@ -1965,7 +2133,7 @@
         if (delBtn) {
           delBtn.onclick = () => {
             if (!requireWriteAccess()) return;
-            pendingDeleteId = r.id;
+            pendingDeleteId = r.id;localDeleteBase=structuredClone(r);
             yandexDeleteRevision=yandexRevisions.get(r.id)||null;
             $('confirmText').textContent = `Удалить «${r.title}» (${r.artist})?`;
             openModal('confirmModal');
@@ -1977,6 +2145,7 @@
 
       function openForm(rec = null) {
         if (!requireWriteAccess()) return;
+        localFormBase=rec?structuredClone(rec):null;
         $('formTitle').textContent = rec && rec.id ? 'Редактировать пластинку' : 'Добавить пластинку';
         $('fId').value = rec?.id || '';
         yandexFormRevision=yandexRevisions.get(rec?.id)||null;
@@ -2503,7 +2672,7 @@
           try {
             cache=await caches.open(COVER_CACHE);
             const hit=await cache.match(key);
-            if(hit && Date.now()-Number(hit.headers.get('x-vinyl-cached-at'))<COVER_CACHE_TTL) return await hit.blob();
+            if(hit && (!navigator.onLine || Date.now()-Number(hit.headers.get('x-vinyl-cached-at'))<COVER_CACHE_TTL)) return await hit.blob();
             const r=await fetch(url,{mode:'cors',credentials:'omit',signal:controller.signal,referrerPolicy:'no-referrer'});
             if(!r.ok || Number(r.headers.get('content-length'))>20*1024*1024) return null;
             const source=await r.blob();
@@ -2829,8 +2998,8 @@
         };
         window.addEventListener('offline', () => {
           cloudState = 'offline';
-          secondaryProbe++;secondaryProbeInFlight=false; const inactive=yandexMode?'firebase':'ydb';secondaryCloud[inactive]={state:'error',text:'Нет сети',detail:'Проверка недоступна'};
-          cloudError = 'Нет подключения к интернету. Редактирование недоступно.';
+          secondaryProbe++;secondaryProbeInFlight=false; const inactive=yandexMode?'firebase':'ydb';secondaryCloud[inactive]={state:'error',text:'Офлайн',detail:'Проверка недоступна'};
+          cloudError = 'Нет подключения к интернету.';
           finishRefresh(false, cloudError);
           updateAuthUI();
         });
@@ -2968,6 +3137,10 @@
           if (row) openDetail(row.dataset.open);
         });
 
+        $('exportZipBtn').onclick=()=>{$('dataMenu').classList.add('hidden');exportLocalZip().catch(e=>showToast(e.message,'!'));};
+        $('localQueueExport').onclick=()=>exportLocalZip().catch(e=>showToast(e.message,'!'));
+        $('localQueueClose').onclick=()=>$('localQueueDialog').close();
+        $('localQueueBtn').onclick=()=>showLocalQueue().catch(e=>showToast(e.message,'!'));
         $('exportJsonBtn').onclick = () => {
           $('dataMenu').classList.add('hidden');
           downloadFile(JSON.stringify(records, null, 2), 'my-vinyl-catalog.json', 'application/json;charset=utf-8');
@@ -3333,7 +3506,8 @@
       updateAuthUI();
       bindEvents();
       render();
-      initializeCloudProvider().catch(()=>{leaveYandex(false);initFirebase();});
+      initLocal().finally(()=>initializeCloudProvider().catch(()=>{leaveYandex(false);initFirebase();}));
+      if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(e=>{console.info('Офлайн-оболочка недоступна:',e);showToast('Локальная БД работает, но для открытия сайта офлайн нужен sw.js','!');});
       try { startCoverCache(); } catch (error) {
         document.querySelectorAll('img[data-cover-original]').forEach(img=>img.src=img.dataset.coverOriginal);
         console.info('Кеш обложек недоступен:',error);
