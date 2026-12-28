@@ -226,7 +226,16 @@
       height: 24px;
       white-space: nowrap;
     }
-    .record-card .record-source-slot [data-yandex-link] { flex-shrink: 0; }
+    .record-card .record-source-slot [data-yandex-link], .record-card .record-source-slot [data-vk-link] { flex-shrink: 0; }
+    .vk-music-mark { display:inline-grid; place-items:center; background:#0077ff; color:white; width:19px; height:19px; border-radius:5px; font-size:9px; font-weight:800; letter-spacing:-.4px; flex-shrink:0; }
+    .record-card .record-source-slot:has([data-vk-link]) { gap:8px; }
+    @container (max-width: 260px) {
+      .record-card .record-source-slot:has([data-vk-link]):has([data-spotify-link]) [data-yandex-link] span { display:none; }
+      .record-card .record-source-slot:has([data-vk-link]):has([data-yandex-link]) .vk-music-label { display:none; }
+    }
+    @container (max-width: 160px) {
+      .record-card .record-source-slot:has([data-vk-link]) [data-spotify-link] span, .record-card .record-source-slot:has([data-vk-link]) [data-yandex-link] span, .record-card .record-source-slot .vk-music-label { display:none; }
+    }
     @container (max-width: 240px) {
       .record-card .record-source-slot { gap: 8px; }
     }
@@ -330,7 +339,7 @@
           <div id="dataMenu" class="hidden absolute right-0 mt-2 w-60 rounded-2xl bg-vinyl-surface border border-vinyl-border shadow-2xl shadow-black/70 p-1.5 z-40">
             <button id="openImportSourcesBtn" type="button" class="owner-only hidden w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-amber-300 font-medium transition">🌐 Импорт из открытых баз</button>
             <button id="exportJsonBtn" type="button" class="w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-zinc-200 transition">⬇ Экспорт JSON</button>
-            <button id="findYandexCatalogBtn" type="button" class="w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-amber-300">Найти прямые ссылки Spotify и Яндекс Музыки</button>
+            <button id="findYandexCatalogBtn" type="button" class="w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-amber-300">Найти ссылки Spotify, Яндекс и VK</button>
             <button id="exportZipBtn" type="button" class="w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-zinc-200">⬇ Резервная копия ZIP</button>
             <button id="exportCsvBtn" type="button" class="w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-zinc-200 transition">⬇ Экспорт CSV (Excel)</button>
             <label class="owner-only hidden block w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-zinc-200 cursor-pointer transition">
@@ -660,6 +669,11 @@
           <label for="fYandexAlbum" class="block text-xs font-medium text-zinc-400 mb-1.5">Яндекс Музыка · прямая ссылка на альбом</label>
           <div class="flex flex-wrap gap-2"><input id="fYandexAlbum" type="text" placeholder="https://music.yandex.ru/album/…" class="min-w-0 flex-1 px-3 py-2 rounded-xl bg-vinyl-card border border-vinyl-border text-sm text-white"><button type="button" id="findYandexAlbumBtn" class="local-small-btn">Найти ссылку</button></div>
           <p id="fYandexStatus" class="text-xs text-zinc-400 mt-1" role="status"></p><div id="fYandexOptions" class="space-y-1 mt-1"></div>
+        </div><div>
+          <label for="fVkAlbum" class="block text-xs font-medium text-zinc-400 mb-1.5">VK Музыка · прямая ссылка на альбом</label>
+          <div class="flex flex-wrap gap-2"><input id="fVkAlbum" type="text" placeholder="https://vk.com/music/album/…" class="min-w-0 flex-1 px-3 py-2 rounded-xl bg-vinyl-card border border-vinyl-border text-sm text-white"><button type="button" id="findVkAlbumBtn" class="local-small-btn">Найти ссылку</button></div>
+          <p id="fVkStatus" class="text-xs text-zinc-400 mt-1" role="status"></p><div id="fVkOptions" class="space-y-1 mt-1"></div>
+          <a href="https://vk.com/music" target="_blank" rel="noopener noreferrer" class="text-xs text-blue-400 hover:underline">Открыть каталог VK Музыки ↗</a>
         </div><div>
           <label class="block text-xs font-medium text-zinc-400 mb-1.5">Список композиций (по одной на строку)</label>
           <textarea id="fTracklist" rows="6" placeholder="A1. Speak to Me&#10;A2. Breathe&#10;B1. Money" class="w-full px-3.5 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white font-mono leading-relaxed"></textarea>
@@ -1262,6 +1276,7 @@
         if (rec.cover && !/^https?:\/\//i.test(rec.cover) && !/^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(rec.cover)) rec.cover = '';
         if(Object.prototype.hasOwnProperty.call(raw,'spotifyAlbum'))rec.spotifyAlbum=spotifyDirectURLValue(raw.spotifyAlbum);
         if(Object.prototype.hasOwnProperty.call(raw,'yandexAlbum'))rec.yandexAlbum=yandexAlbumURL(raw.yandexAlbum);
+        if(Object.prototype.hasOwnProperty.call(raw,'vkAlbum'))rec.vkAlbum=vkAlbumURL(raw.vkAlbum);
         return rec;
       }
 
@@ -1974,7 +1989,7 @@
                   </div>
                 </div>
                 <div class="record-source-row">
-                  <div class="record-source-slot">${spotifyAttribution(spotifyPage)}${yandexAttribution(r)}</div>
+                  <div class="record-source-slot">${spotifyAttribution(spotifyPage)}${yandexAttribution(r)}${vkAttribution(r)}</div>
                 </div>
                 <h3 class="font-bold text-white truncate text-sm">${escapeHtml(r.title)}</h3>
                 <p class="text-xs text-zinc-400 truncate mt-0.5">${escapeHtml(r.artist)} · ${escapeHtml(r.year || '—')}</p>
@@ -1999,7 +2014,7 @@
                     <div class="min-w-0">
                       <div class="font-semibold text-white truncate">${escapeHtml(r.title)}</div>
                       <div class="text-xs text-zinc-400 truncate">${escapeHtml(r.artist)}</div>
-                      <div class="music-link-group">${spotifyAttribution(spotifyDirectURL(r))}${yandexAttribution(r)}</div>
+                      <div class="music-link-group">${spotifyAttribution(spotifyDirectURL(r))}${yandexAttribution(r)}${vkAttribution(r)}</div>
                     </div>
                   </div>
                 </td>
@@ -2089,7 +2104,7 @@
                 </div>
                 <h2 class="text-2xl font-bold text-white mt-1 leading-tight">${escapeHtml(r.title)}</h2>
                 <p class="text-base text-zinc-300 mt-0.5">${escapeHtml(r.artist)}</p>
-                <div class="music-link-group">${spotifyAttribution(spotifyDirectURL(r))}${yandexAttribution(r)}</div>
+                <div class="music-link-group">${spotifyAttribution(spotifyDirectURL(r))}${yandexAttribution(r)}${vkAttribution(r)}</div>
                 ${r.rating ? `<div class="mt-2 flex items-center gap-2">${renderStarsHTML(r.rating, 'text-base')}<span class="text-xs text-zinc-400">${r.rating} / 5</span></div>` : ''}
               </div>
 
@@ -2188,6 +2203,7 @@
         $('fCover').value = rec?.cover || '';
         $('fSpotifyAlbum').value=rec?spotifyDirectURL(rec):'';spFormOriginURL=$('fSpotifyAlbum').value;$('fSpotifyStatus').textContent='';$('fSpotifyOptions').replaceChildren();
         $('fYandexAlbum').value=rec?yandexDirectURL(rec):'';ymFormOriginKey=ymKey(rec);ymFormOriginURL=$('fYandexAlbum').value;$('fYandexStatus').textContent='';$('fYandexOptions').replaceChildren();
+        $('fVkAlbum').value=rec?vkDirectURL(rec):'';vkFormOriginURL=$('fVkAlbum').value;$('fVkStatus').textContent='';$('fVkOptions').replaceChildren();
         updateCoverPreview();
         $('fTracklist').value = Array.isArray(rec?.tracklist) ? rec.tracklist.join('\n') : (rec?.tracklist || '');
         $('fNotes').value = rec?.notes || '';
@@ -2266,7 +2282,7 @@
         [ymKey({artist:'Monetochka',title:'Декоративно-прикладное искусство'}),'12298441']
       ]);
       const ymCacheKey='vinyl_yandex_album_links_v2';
-      let ymFormOriginKey='',ymFormOriginURL='',spFormOriginURL='';
+      let ymFormOriginKey='',ymFormOriginURL='',spFormOriginURL='',vkFormOriginURL='';
       let ymCache={};try{ymCache=JSON.parse(localStorage.getItem(ymCacheKey)||'{}')||{};if(!Object.keys(ymCache).length){const old=JSON.parse(localStorage.getItem('vinyl_yandex_album_links_v1')||'{}');for(const [k,v] of Object.entries(old))if(v?.urls?.length)ymCache[k]=v;};}catch(_){}
       const ymSave=(key,urls)=>{ymCache[key]={urls,time:Date.now()};try{localStorage.setItem(ymCacheKey,JSON.stringify(ymCache));}catch(_){}};
       function ymCached(r){const c=ymCache[ymKey(r)];return c&&Array.isArray(c.urls)?[...new Set(c.urls.map(yandexAlbumURL).filter(Boolean))]:[];}
@@ -2316,6 +2332,34 @@
         const seeded=spotifyDirectURLValue(spSeeds.get(ymKey(r)));if(seeded)return seeded;
         const urls=spCached(r);return urls.length===1?urls[0]:spotifyPageFromCover(r?.cover);
       }
+      // VK links: accept only album paths, never search, tracks, walls or arbitrary redirects.
+      function vkAlbumURL(value){
+        try{
+          const u=new URL(String(value||'').trim());
+          if(!['https:','http:'].includes(u.protocol)||u.username||u.password||u.port||!['vk.com','www.vk.com','m.vk.com','music.vk.com','vk.ru','www.vk.ru','m.vk.ru'].includes(u.hostname))return '';
+          let id=u.pathname.match(/^\/(?:music\/)?album\/(-?\d{1,15}_\d{1,15}(?:_[A-Za-z0-9_-]{1,128})?)\/?$/)?.[1];
+          if(!id&&/^\/(?:audio|music)\/?$/.test(u.pathname))id=u.searchParams.get('z')?.match(/^audio_playlist(-?\d{1,15}_\d{1,15}(?:_[A-Za-z0-9_-]{1,128})?)$/)?.[1];
+          return id?'https://vk.com/music/album/'+id:'';
+        }catch(_){return '';}
+      }
+      const vkCacheKey='vinyl_vk_album_links_v1';
+      let vkCache={};try{vkCache=JSON.parse(localStorage.getItem(vkCacheKey)||'{}')||{};}catch(_){}
+      const vkSave=(key,urls)=>{vkCache[key]={urls:[...new Set(urls.map(vkAlbumURL).filter(Boolean))],time:Date.now()};try{localStorage.setItem(vkCacheKey,JSON.stringify(vkCache));}catch(_){}};
+      const vkCached=r=>{const c=vkCache[ymKey(r)];return c&&Array.isArray(c.urls)?[...new Set(c.urls.map(vkAlbumURL).filter(Boolean))]:[];};
+      function vkDirectURL(r){
+        if(Object.prototype.hasOwnProperty.call(r||{},'vkAlbum'))return vkAlbumURL(r.vkAlbum);
+        const urls=vkCached(r);return urls.length===1?urls[0]:'';
+      }
+      async function vkLookup(r,force=false){
+        const key=ymKey(r);if(!ymFold(r.artist)||!ymFold(r.title))return [];
+        const direct=vkDirectURL(r);if(direct&&!force)return [direct];
+        if(!force&&vkCache[key]&&Date.now()-vkCache[key].time<7*86400000)return vkCached(r);
+        const result=await mbMusicLookup(r,force);vkSave(key,result.vk);return result.vk;
+      }
+      function vkAttribution(r){
+        const url=vkDirectURL(r);if(!url)return '';
+        return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" data-vk-link class="inline-flex items-center gap-1 text-[11px] font-medium text-blue-400 hover:underline whitespace-nowrap" title="Открыть альбом в VK Музыке" aria-label="Открыть альбом в VK Музыке"><span class="vk-music-mark" aria-hidden="true">VK</span><span class="vk-music-label">Музыка</span></a>`;
+      }
       const musicRelations=(obj,normalizer)=>[...new Set((obj?.relations||[]).map(x=>normalizer(x.url?.resource)).filter(Boolean))];
       function spHasToken(){return !!(spotifyGetSession()||spotifyTokenValue($('spotifyCoverToken')?.value));}
       function spExactArtists(names,artist){return ymFold(names.join(' '))===ymFold(artist)||names.length===1&&ymFold(names[0])===ymFold(artist);}
@@ -2348,13 +2392,13 @@
         return urls;
       }
       function attachMusicLinks(rec){
-        const sp=spotifyDirectURL(rec),ym=yandexDirectURL(rec);
-        if(sp)rec.spotifyAlbum=sp;if(ym)rec.yandexAlbum=ym;return rec;
+        const sp=spotifyDirectURL(rec),ym=yandexDirectURL(rec),vk=vkDirectURL(rec);
+        if(sp)rec.spotifyAlbum=sp;if(ym)rec.yandexAlbum=ym;if(vk)rec.vkAlbum=vk;return rec;
       }
       async function enrichNewMusicLinks(rec){
         attachMusicLinks(rec);
-        if(!navigator.onLine||rec.spotifyAlbum&&rec.yandexAlbum)return rec;
-        const jobs=[];if(!rec.spotifyAlbum)jobs.push(spotifyLookup(rec));if(!rec.yandexAlbum)jobs.push(ymLookup(rec));
+        if(!navigator.onLine||rec.spotifyAlbum&&rec.yandexAlbum&&rec.vkAlbum)return rec;
+        const jobs=[];if(!rec.spotifyAlbum)jobs.push(spotifyLookup(rec));if(!rec.yandexAlbum)jobs.push(ymLookup(rec));if(!Object.prototype.hasOwnProperty.call(rec,"vkAlbum"))jobs.push(vkLookup(rec));
         let timer,timedOut=false;const owner=typeof localOwner==='function'?localOwner():'';
         const completed=Promise.allSettled(jobs).then(()=>{
           if(timedOut){render();if(owner)persistLateMusicLinks(rec.id,ymKey(rec),owner).catch(()=>{});}
@@ -2375,6 +2419,7 @@
             const updated={...current};
             if(!Object.prototype.hasOwnProperty.call(current,'spotifyAlbum')){const url=spotifyDirectURL(current);if(url)updated.spotifyAlbum=url;}
             if(!Object.prototype.hasOwnProperty.call(current,'yandexAlbum')){const url=yandexDirectURL(current);if(url)updated.yandexAlbum=url;}
+            if(!Object.prototype.hasOwnProperty.call(current,'vkAlbum')){const url=vkDirectURL(current);if(url)updated.vkAlbum=url;}
             if(localEqual(current,updated))return;
             isWriting=true;updateAuthUI();
             try{await localStage(id,updated,current);}finally{isWriting=false;updateAuthUI();scheduleLocalFlush();}
@@ -2400,24 +2445,24 @@
       const mbMusicInFlight=new Map(),mbMusicCache=new Map();
       async function mbMusicLookup(r,force=false){
         const key=ymKey(r);
-        if(!ymFold(r.artist)||!ymFold(r.title))return {yandex:[],spotify:[]};
+        if(!ymFold(r.artist)||!ymFold(r.title))return {yandex:[],spotify:[],vk:[]};
         if(mbMusicInFlight.has(key))return mbMusicInFlight.get(key);
         if(!force&&mbMusicCache.has(key))return mbMusicCache.get(key);
         const task=(async()=>{
           const response=await ymFetch('release-group',{query:'releasegroup:'+ymQuote(r.title)+' AND artist:'+ymQuote(r.artist),limit:'10'});
           const groups=(response['release-groups']||[]).filter(g=>ymUUID(g.id)&&ymMatch(g,r));
-          let yandex=[],spotify=[];
+          let yandex=[],spotify=[],vk=[];
           if(groups.length===1){
             const group=await ymFetch('release-group/'+groups[0].id,{inc:'url-rels'});
-            yandex=musicRelations(group,yandexAlbumURL);spotify=musicRelations(group,spotifyDirectURLValue);
-            if(!yandex.length||!spotify.length){
+            yandex=musicRelations(group,yandexAlbumURL);spotify=musicRelations(group,spotifyDirectURLValue);vk=musicRelations(group,vkAlbumURL);
+            if(!yandex.length||!spotify.length||!vk.length){
               const data=await ymFetch('release',{query:'rgid:'+groups[0].id+' AND format:"Digital Media"',limit:'5'});
               const releases=(data.releases||[]).filter(x=>ymUUID(x.id)&&ymMatch(x,r)).slice(0,3);
-              const needY=!yandex.length,needS=!spotify.length;
-              for(const release of releases){const info=await ymFetch('release/'+release.id,{inc:'url-rels'});if(needY)yandex.push(...musicRelations(info,yandexAlbumURL));if(needS)spotify.push(...musicRelations(info,spotifyDirectURLValue));}
+              const needY=!yandex.length,needS=!spotify.length,needVK=!vk.length;
+              for(const release of releases){const info=await ymFetch('release/'+release.id,{inc:'url-rels'});if(needY)yandex.push(...musicRelations(info,yandexAlbumURL));if(needS)spotify.push(...musicRelations(info,spotifyDirectURLValue));if(needVK)vk.push(...musicRelations(info,vkAlbumURL));}
             }
           }
-          const result={yandex:[...new Set(yandex)],spotify:[...new Set(spotify)]};mbMusicCache.set(key,result);return result;
+          const result={yandex:[...new Set(yandex)],spotify:[...new Set(spotify)],vk:[...new Set(vk)]};mbMusicCache.set(key,result);return result;
         })();mbMusicInFlight.set(key,task);try{return await task;}finally{mbMusicInFlight.delete(key);}
       }
       async function ymLookup(r,force=false){
@@ -2441,13 +2486,14 @@
           const seen=new Set(),fresh=c=>c&&Date.now()-c.time<7*86400000,canApi=spHasToken();
           const items=records.filter(r=>{
             const key=ymKey(r);if(seen.has(key))return false;seen.add(key);
-            return (!yandexDirectURL(r)&&(manual||!fresh(ymCache[key])))||(!spotifyDirectURL(r)&&(manual||!fresh(spCache[key])||canApi&&!spCache[key]?.api));
+            return (!Object.prototype.hasOwnProperty.call(r,"vkAlbum")&&(manual||!fresh(vkCache[key])))||(!yandexDirectURL(r)&&(manual||!fresh(ymCache[key])))||(!spotifyDirectURL(r)&&(manual||!fresh(spCache[key])||canApi&&!spCache[key]?.api));
           });
           for(const record of items.slice(0,manual?24:ymAutoLeft)){
             if(!navigator.onLine)break;if(!manual)ymAutoLeft--;
             const tasks=[];
             if(!yandexDirectURL(record)&&(manual||!fresh(ymCache[ymKey(record)])))tasks.push(ymLookup(record,manual));
             if(!spotifyDirectURL(record)&&(manual||!fresh(spCache[ymKey(record)])||canApi&&!spCache[ymKey(record)]?.api))tasks.push(spotifyLookup(record,manual));
+            if(!Object.prototype.hasOwnProperty.call(record,"vkAlbum")&&(manual||!fresh(vkCache[ymKey(record)])))tasks.push(vkLookup(record,manual));
             const results=await Promise.allSettled(tasks);for(const result of results){if(result.status==='fulfilled'&&result.value.length===1){count++;changed=true;}else if(result.status==='rejected')errors++;}
             if(changed){render();changed=false;}
             if(errors>=3)break;
@@ -2473,6 +2519,22 @@
         finally{$('findYandexAlbumBtn').disabled=false;}
       }
 
+      async function findVkForForm(){
+        const r={artist:$('fArtist').value.trim(),title:$('fTitle').value.trim()},key=ymKey(r),status=$('fVkStatus'),box=$('fVkOptions'),input=$('fVkAlbum'),btn=$('findVkAlbumBtn');
+        if(!r.artist||!r.title){status.textContent='Укажите исполнителя и альбом.';return;}
+        if(!navigator.onLine){status.textContent='Нет подключения к интернету.';return;}
+        const same=()=>ymKey({artist:$('fArtist').value,title:$('fTitle').value})===key;
+        btn.disabled=true;box.replaceChildren();status.textContent='Ищем альбом VK в MusicBrainz…';
+        try{
+          const urls=await vkLookup(r,true);if(!same())return;
+          if(urls.length===1){input.value=urls[0];status.textContent='Ссылка найдена. Проверьте релиз и сохраните.';}
+          else if(urls.length>1){status.textContent='Выберите нужное издание.';for(const url of urls){
+            const row=document.createElement('div'),link=document.createElement('a'),choice=document.createElement('button');
+            row.className='flex gap-2 items-center';link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=url.split('/').at(-1)+' ↗';link.className='text-blue-400 text-xs';choice.type='button';choice.className='local-small-btn';choice.textContent='Выбрать';choice.onclick=()=>{if(same()){input.value=url;status.textContent='Сохраните выбранную ссылку.';box.replaceChildren();}};row.append(link,choice);box.append(row);
+          }}else status.textContent='Прямая ссылка не найдена. Откройте каталог VK, найдите альбом и вставьте URL.';
+        }catch(e){if(same())status.textContent='Поиск недоступен. Вставьте прямой адрес вручную.';}
+        finally{btn.disabled=false;}
+      }
       function yandexAttribution(record) {
         const url=yandexDirectURL(record);
         if(!url)return '';
@@ -3231,6 +3293,8 @@
         $('findCoverBtn').onclick = findCoverVariants;
         $('findSpotifyAlbumBtn').onclick=findSpotifyForForm;
         $('findYandexAlbumBtn').onclick=findYandexForForm;
+        $('findVkAlbumBtn').onclick=findVkForForm;
+        for(const id of ['fArtist','fTitle'])$(id).addEventListener('input',()=>{if(vkFormOriginURL&&ymKey({artist:$('fArtist').value,title:$('fTitle').value})!==ymFormOriginKey&&$('fVkAlbum').value===vkFormOriginURL){$('fVkAlbum').value='';$('fVkStatus').textContent='Альбом изменён. Укажите новую ссылку.';$('fVkOptions').replaceChildren();}});
         for(const id of ['fArtist','fTitle'])$(id).addEventListener('input',()=>{if(spFormOriginURL&&ymKey({artist:$('fArtist').value,title:$('fTitle').value})!==ymFormOriginKey&&$('fSpotifyAlbum').value===spFormOriginURL){$('fSpotifyAlbum').value='';$('fSpotifyStatus').textContent='Альбом изменён. Укажите новую ссылку.';}if(ymFormOriginURL&&ymKey({artist:$('fArtist').value,title:$('fTitle').value})!==ymFormOriginKey&&$('fYandexAlbum').value===ymFormOriginURL){$('fYandexAlbum').value='';$('fYandexStatus').textContent='Альбом изменён. Укажите новую ссылку.';}});
         $('findYandexCatalogBtn').onclick=()=>{$('dataMenu').classList.add('hidden');lookupYandexCatalog(true);};
         $('spotifyCoverToken').addEventListener('change',()=>scheduleYandexLookup());
@@ -3386,12 +3450,12 @@
         };
 
         $('gridView').addEventListener('click', (e) => {
-          if(e.target.closest('[data-spotify-link],[data-yandex-link]'))return;
+          if(e.target.closest('[data-spotify-link],[data-yandex-link],[data-vk-link]'))return;
           const card = e.target.closest('[data-open]');
           if (card) openDetail(card.dataset.open);
         });
         $('tableBody').addEventListener('click', (e) => {
-          if(e.target.closest('[data-spotify-link],[data-yandex-link]'))return;
+          if(e.target.closest('[data-spotify-link],[data-yandex-link],[data-vk-link]'))return;
           const row = e.target.closest('[data-open]');
           if (row) openDetail(row.dataset.open);
         });
@@ -3506,6 +3570,9 @@
           const ymInput=$('fYandexAlbum').value.trim(),ymURL=yandexAlbumURL(ymInput);
           if(ymInput&&!ymURL){showToast('Вставьте прямой адрес альбома Яндекс Музыки','!');return;}
           if(ymURL||Object.prototype.hasOwnProperty.call(localFormBase||{},'yandexAlbum'))payload.yandexAlbum=ymURL;
+          const vkInput=$('fVkAlbum').value.trim(),vkURL=vkAlbumURL(vkInput);
+          if(vkInput&&!vkURL){showToast('Вставьте прямой адрес альбома VK Музыки','!');return;}
+          if(vkURL||vkFormOriginURL||Object.prototype.hasOwnProperty.call(localFormBase||{},'vkAlbum'))payload.vkAlbum=vkURL;
           const rec = normalizeRecord(payload);
           if (!rec.artist || !rec.title) { showToast('Укажите исполнителя и альбом', '!'); return; }
           if (await runCloudWrite(() => upsertCloudRecord(rec, !!id), id ? 'Изменения сохранены в облаке' : 'Пластинка добавлена в общий каталог')) {
