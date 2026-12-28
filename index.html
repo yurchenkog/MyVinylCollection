@@ -330,7 +330,7 @@
           <div id="dataMenu" class="hidden absolute right-0 mt-2 w-60 rounded-2xl bg-vinyl-surface border border-vinyl-border shadow-2xl shadow-black/70 p-1.5 z-40">
             <button id="openImportSourcesBtn" type="button" class="owner-only hidden w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-amber-300 font-medium transition">🌐 Импорт из открытых баз</button>
             <button id="exportJsonBtn" type="button" class="w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-zinc-200 transition">⬇ Экспорт JSON</button>
-            <button id="findYandexCatalogBtn" type="button" class="w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-amber-300">Найти прямые ссылки Яндекс Музыки</button>
+            <button id="findYandexCatalogBtn" type="button" class="w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-amber-300">Найти прямые ссылки Spotify и Яндекс Музыки</button>
             <button id="exportZipBtn" type="button" class="w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-zinc-200">⬇ Резервная копия ZIP</button>
             <button id="exportCsvBtn" type="button" class="w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-zinc-200 transition">⬇ Экспорт CSV (Excel)</button>
             <label class="owner-only hidden block w-full text-left px-3 py-2 rounded-xl hover:bg-vinyl-card text-sm text-zinc-200 cursor-pointer transition">
@@ -653,6 +653,10 @@
         </div>
 
         <div>
+          <label for="fSpotifyAlbum" class="block text-xs font-medium text-zinc-400 mb-1.5">Spotify · прямая ссылка на альбом</label>
+          <div class="flex flex-wrap gap-2"><input id="fSpotifyAlbum" type="text" placeholder="https://open.spotify.com/album/…" class="min-w-0 flex-1 px-3 py-2 rounded-xl bg-vinyl-card border border-vinyl-border text-sm text-white"><button type="button" id="findSpotifyAlbumBtn" class="local-small-btn">Найти ссылку</button></div>
+          <p id="fSpotifyStatus" class="text-xs text-zinc-400 mt-1" role="status"></p><div id="fSpotifyOptions" class="space-y-1 mt-1"></div>
+        </div><div>
           <label for="fYandexAlbum" class="block text-xs font-medium text-zinc-400 mb-1.5">Яндекс Музыка · прямая ссылка на альбом</label>
           <div class="flex flex-wrap gap-2"><input id="fYandexAlbum" type="text" placeholder="https://music.yandex.ru/album/…" class="min-w-0 flex-1 px-3 py-2 rounded-xl bg-vinyl-card border border-vinyl-border text-sm text-white"><button type="button" id="findYandexAlbumBtn" class="local-small-btn">Найти ссылку</button></div>
           <p id="fYandexStatus" class="text-xs text-zinc-400 mt-1" role="status"></p><div id="fYandexOptions" class="space-y-1 mt-1"></div>
@@ -1256,6 +1260,7 @@
           createdAt: num('createdAt', 0)
         };
         if (rec.cover && !/^https?:\/\//i.test(rec.cover) && !/^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(rec.cover)) rec.cover = '';
+        if(Object.prototype.hasOwnProperty.call(raw,'spotifyAlbum'))rec.spotifyAlbum=spotifyDirectURLValue(raw.spotifyAlbum);
         if(Object.prototype.hasOwnProperty.call(raw,'yandexAlbum'))rec.yandexAlbum=yandexAlbumURL(raw.yandexAlbum);
         return rec;
       }
@@ -1298,7 +1303,8 @@
       // IndexedDB holds confirmed snapshots and a durable, provider-bound outbox.
       let localDB=null, localReady=false, localProblem='', localSnapshot=null, localQueue=[], localIdentitySeen='', localFlushing=false, localFormBase=null, localDeleteBase=null, localFlushTimer=null;
       const localOwner=()=>isOwner&&cloudUser?.uid&&(!yandexMode||yandexSession&&Date.now()<yandexSession.expiresAt)?(yandexMode?'ydb:':'firebase:')+cloudUser.uid:'';
-      const localEqual=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
+      const localCanonical=v=>v==null?null:Array.isArray(v)?v.map(localCanonical):typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,localCanonical(v[k])])):v;
+      const localEqual=(a,b)=>JSON.stringify(localCanonical(a))===JSON.stringify(localCanonical(b));
       const localKey=(owner,id)=>JSON.stringify([owner,id]);
       const localReq=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
       const localDone=t=>new Promise((resolve,reject)=>{t.oncomplete=resolve;t.onabort=t.onerror=()=>reject(t.error||new Error('Ошибка IndexedDB'));});
@@ -1368,7 +1374,7 @@
           if(localEqual(base,desired))store.delete(key);
           else store.put({key,owner,id,base,desired,time:Date.now(),conflict:false});
           await done;
-          localQueue=(await localRead()).queue;localView();render();paintLocalStatus();return {queued:true};
+          localQueue=(await localRead()).queue;localView();render();paintLocalStatus();scheduleYandexLookup();return {queued:true};
         });
       }
       function scheduleLocalFlush(){
@@ -1471,7 +1477,7 @@
         $('seedCloudBtn').classList.toggle('hidden', !legacyRecords.length || !isOwner);
         if(!isOwner) $('spotifyCoverToken').value='';
         const disabled = !canWrite() || isWriting;
-        for (const id of ['addBtn', 'seedCloudBtn', 'importJsonInput', 'openImportSourcesBtn', 'confirmDeleteBtn', 'detailEditBtn', 'detailDeleteBtn', 'detailCoverBtn', 'findCoverBtn']) {
+        for (const id of ['addBtn', 'seedCloudBtn', 'importJsonInput', 'openImportSourcesBtn', 'confirmDeleteBtn', 'detailEditBtn', 'detailDeleteBtn', 'detailCoverBtn', 'detailLinksBtn', 'findCoverBtn']) {
           if ($(id)) $(id).disabled = disabled || (['seedCloudBtn','importJsonInput'].includes(id) && (yandexMode||cloudState!=='live'||localQueue.some(q=>q.owner===localOwner()))) || (['findCoverBtn','detailCoverBtn','openImportSourcesBtn'].includes(id)&&!navigator.onLine);
         }
         const submit = $('recordForm').querySelector('[type="submit"]');
@@ -1789,6 +1795,7 @@
       }
 
       async function upsertCloudRecord(rec, isEditing) {
+        if(!isEditing){showToast('Подбираем ссылки на альбом…');await enrichNewMusicLinks(rec);}
         if(localReady&&navigator.locks)return localStage(rec.id,rec,isEditing?localFormBase:null);
         if(yandexMode) return yandexRequest(isEditing?'update':'create', {record:rec, ...(isEditing?{revision:yandexFormRevision}:{})});
         const { fsMod, colRef } = firebaseModules;
@@ -1951,7 +1958,7 @@
           $('gridView').innerHTML = filtered.map((r) => {
             const discs = Number(r.discs) || 1;
             const tracksCount = parseTracklistLines(r.tracklist).length;
-            const spotifyPage = spotifyPageFromCover(r.cover);
+            const spotifyPage = spotifyDirectURL(r);
             return `
               <article data-open="${escapeHtml(r.id)}" class="record-card group cursor-pointer rounded-2xl bg-vinyl-surface border border-vinyl-border hover:border-amber-500/40 p-4 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/50 flex flex-col overflow-hidden">
                 <div class="vinyl-artwork ${discCount(r.discs) > 1 ? 'multi-disc' : ''} mb-4" style="${artworkStyle(r)}">
@@ -1992,7 +1999,7 @@
                     <div class="min-w-0">
                       <div class="font-semibold text-white truncate">${escapeHtml(r.title)}</div>
                       <div class="text-xs text-zinc-400 truncate">${escapeHtml(r.artist)}</div>
-                      <div class="music-link-group">${spotifyAttribution(spotifyPageFromCover(r.cover))}${yandexAttribution(r)}</div>
+                      <div class="music-link-group">${spotifyAttribution(spotifyDirectURL(r))}${yandexAttribution(r)}</div>
                     </div>
                   </div>
                 </td>
@@ -2082,7 +2089,7 @@
                 </div>
                 <h2 class="text-2xl font-bold text-white mt-1 leading-tight">${escapeHtml(r.title)}</h2>
                 <p class="text-base text-zinc-300 mt-0.5">${escapeHtml(r.artist)}</p>
-                <div class="music-link-group">${spotifyAttribution(spotifyPageFromCover(r.cover))}${yandexAttribution(r)}</div>
+                <div class="music-link-group">${spotifyAttribution(spotifyDirectURL(r))}${yandexAttribution(r)}</div>
                 ${r.rating ? `<div class="mt-2 flex items-center gap-2">${renderStarsHTML(r.rating, 'text-base')}<span class="text-xs text-zinc-400">${r.rating} / 5</span></div>` : ''}
               </div>
 
@@ -2112,6 +2119,7 @@
 
               <div class="flex flex-wrap gap-2 pt-2 owner-only ${isOwner ? '' : 'hidden'}">
                 <button type="button" id="detailEditBtn" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs transition">Редактировать</button>
+                <button type="button" id="detailLinksBtn" class="px-4 py-2 rounded-xl bg-vinyl-card hover:bg-zinc-800 border border-vinyl-border text-zinc-200 font-semibold text-xs transition">Ссылки</button>
                 <button type="button" id="detailCoverBtn" class="px-4 py-2 rounded-xl bg-vinyl-card hover:bg-zinc-800 border border-vinyl-border text-amber-300 font-semibold text-xs transition">Обновить обложку</button>
                 <button type="button" id="detailDeleteBtn" class="px-4 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-300 font-semibold text-xs transition">Удалить</button>
               </div>
@@ -2126,6 +2134,12 @@
             openForm(records.find((item) => item.id === r.id) || r);
           };
         }
+        $('detailLinksBtn').onclick = () => {
+          if (!requireWriteAccess()) return;
+          closeModal('detailModal');
+          openForm(records.find(item=>item.id===r.id)||r);
+          $('fSpotifyAlbum').scrollIntoView({block:'center',behavior:'smooth'});
+        };
         $('detailCoverBtn').onclick = () => {
           if (!requireWriteAccess()) return;
           closeModal('detailModal');
@@ -2172,6 +2186,7 @@
         resetCoverPicker();
         coverSeed = rec?.source && rec?.sourceId ? {source:rec.source,id:rec.sourceId,artist:rec.artist,title:rec.title} : null;
         $('fCover').value = rec?.cover || '';
+        $('fSpotifyAlbum').value=rec?spotifyDirectURL(rec):'';spFormOriginURL=$('fSpotifyAlbum').value;$('fSpotifyStatus').textContent='';$('fSpotifyOptions').replaceChildren();
         $('fYandexAlbum').value=rec?yandexDirectURL(rec):'';ymFormOriginKey=ymKey(rec);ymFormOriginURL=$('fYandexAlbum').value;$('fYandexStatus').textContent='';$('fYandexOptions').replaceChildren();
         updateCoverPreview();
         $('fTracklist').value = Array.isArray(rec?.tracklist) ? rec.tracklist.join('\n') : (rec?.tracklist || '');
@@ -2246,11 +2261,13 @@
         [ymKey({artist:'Король и Шут',title:'TODD'}),'9746908'],
         [ymKey({artist:'Алексей Рыбников',title:'Юнона и Авось'}),'11433632'],
         [ymKey({artist:'Браво',title:'Браво'}),'3068940'],
-        [ymKey({artist:'Linkin Park',title:'From Zero'}),'36618920']
+        [ymKey({artist:'Linkin Park',title:'From Zero'}),'36618920'],
+        [ymKey({artist:'Монеточка',title:'Декоративно-прикладное искусство'}),'12298441'],
+        [ymKey({artist:'Monetochka',title:'Декоративно-прикладное искусство'}),'12298441']
       ]);
-      const ymCacheKey='vinyl_yandex_album_links_v1';
-      let ymFormOriginKey='',ymFormOriginURL='';
-      let ymCache={};try{ymCache=JSON.parse(localStorage.getItem(ymCacheKey)||'{}')||{};}catch(_){}
+      const ymCacheKey='vinyl_yandex_album_links_v2';
+      let ymFormOriginKey='',ymFormOriginURL='',spFormOriginURL='';
+      let ymCache={};try{ymCache=JSON.parse(localStorage.getItem(ymCacheKey)||'{}')||{};if(!Object.keys(ymCache).length){const old=JSON.parse(localStorage.getItem('vinyl_yandex_album_links_v1')||'{}');for(const [k,v] of Object.entries(old))if(v?.urls?.length)ymCache[k]=v;};}catch(_){}
       const ymSave=(key,urls)=>{ymCache[key]={urls,time:Date.now()};try{localStorage.setItem(ymCacheKey,JSON.stringify(ymCache));}catch(_){}};
       function ymCached(r){const c=ymCache[ymKey(r)];return c&&Array.isArray(c.urls)?[...new Set(c.urls.map(yandexAlbumURL).filter(Boolean))]:[];}
       function yandexDirectURL(r){
@@ -2278,48 +2295,165 @@
         const canonical=ac.map(x=>(x.artist?.name||x.name||'')+(x.joinphrase||'')).join('');
         return ymFold(item?.title)===ymFold(r.title)&&[ymFold(credits),ymFold(canonical)].includes(ymFold(r.artist));
       }
-      const ymRelations=obj=>[...new Set((obj?.relations||[]).map(x=>yandexAlbumURL(x.url?.resource)).filter(Boolean))];
-      async function ymLookup(r,force=false){
+      // The service links are independent metadata, not attributes of the cover.
+      function spotifyDirectURLValue(value){
+        const raw=String(value||'').trim();
+        if(/^[A-Za-z0-9]{22}$/.test(raw))return 'https://open.spotify.com/album/'+raw;
+        try{const u=new URL(raw);if(u.protocol!=='https:'||u.hostname!=='open.spotify.com'||u.username||u.password||u.port)return '';
+          const m=u.pathname.match(/^\/(?:intl-[a-zA-Z-]+\/)?album\/([A-Za-z0-9]{22})\/?$/);return m?'https://open.spotify.com/album/'+m[1]:'';
+        }catch(_){return '';}
+      }
+      const spSeeds=new Map([
+        [ymKey({artist:'Монеточка',title:'Декоративно-прикладное искусство'}),'5i7O30Eh932xLB6RmaJAPp'],
+        [ymKey({artist:'Monetochka',title:'Декоративно-прикладное искусство'}),'5i7O30Eh932xLB6RmaJAPp']
+      ]);
+      const spCacheKey='vinyl_spotify_album_links_v1';
+      let spCache={};try{spCache=JSON.parse(localStorage.getItem(spCacheKey)||'{}')||{};}catch(_){}
+      const spSave=(key,urls,api=false)=>{spCache[key]={urls:[...new Set(urls.map(spotifyDirectURLValue).filter(Boolean))],time:Date.now(),api};try{localStorage.setItem(spCacheKey,JSON.stringify(spCache));}catch(_){}};
+      const spCached=r=>{const c=spCache[ymKey(r)];return c&&Array.isArray(c.urls)?[...new Set(c.urls.map(spotifyDirectURLValue).filter(Boolean))]:[];};
+      function spotifyDirectURL(r){
+        const saved=spotifyDirectURLValue(r?.spotifyAlbum);if(saved)return saved;
+        const seeded=spotifyDirectURLValue(spSeeds.get(ymKey(r)));if(seeded)return seeded;
+        const urls=spCached(r);return urls.length===1?urls[0]:spotifyPageFromCover(r?.cover);
+      }
+      const musicRelations=(obj,normalizer)=>[...new Set((obj?.relations||[]).map(x=>normalizer(x.url?.resource)).filter(Boolean))];
+      function spHasToken(){return !!(spotifyGetSession()||spotifyTokenValue($('spotifyCoverToken')?.value));}
+      function spExactArtists(names,artist){return ymFold(names.join(' '))===ymFold(artist)||names.length===1&&ymFold(names[0])===ymFold(artist);}
+      async function spApiLookup(r){
+        let token='',oauth=false;
+        try{if(spotifyGetSession()){token=await spotifyOAuthAccessToken();oauth=!!token;}}catch(e){if(!spotifyTokenValue($('spotifyCoverToken')?.value))throw e;}
+        token=token||spotifyTokenValue($('spotifyCoverToken')?.value);
+        if(!token||!/^[A-Za-z0-9._~+\/=-]+$/.test(token))return [];
+        const params=new URLSearchParams({q:'artist:'+ymQuote(r.artist)+' album:'+ymQuote(r.title),type:'album',limit:'10'});
+        const request=async t=>fetch('https://api.spotify.com/v1/search?'+params,{headers:{Authorization:'Bearer '+t},signal:AbortSignal.timeout(9000)});
+        let res=await request(token);
+        if(res.status===401&&oauth){const fresh=await spotifyOAuthAccessToken(true,token);if(fresh)res=await request(fresh);}
+        if(!res.ok)throw new Error('Spotify HTTP '+res.status);
+        const data=await res.json();
+        let candidates=(data.albums?.items||[]).filter(a=>a&&spotifyDirectURLValue(a.id)&&ymFold(a.name)===ymFold(r.title)&&spExactArtists((a.artists||[]).map(x=>x.name),r.artist));
+        const count=String(r.tracklist||'').split('\n').filter(x=>x.trim()).length;
+        if(candidates.length>1&&count){const same=candidates.filter(a=>a.total_tracks===count);if(same.length===1)candidates=same;}
+        return [...new Set(candidates.map(a=>spotifyDirectURLValue(a.id)))];
+      }
+      async function spotifyLookup(r,force=false){
+        const key=ymKey(r),direct=spotifyDirectURL(r);
+        if(direct&&!force)return [direct];
+        const seed=spotifyDirectURLValue(spSeeds.get(key));if(seed)return [seed];
+        const cached=spCache[key],canApi=spHasToken();
+        if(!force&&cached&&Date.now()-cached.time<7*86400000&&(!canApi||cached.api))return spCached(r);
+        let urls=[],api=false;
+        if(canApi){try{urls=await spApiLookup(r);api=true;}catch(e){console.info('Spotify album lookup:',e.message);}}
+        if(!urls.length){try{const result=await mbMusicLookup(r,force);urls=result.spotify;}catch(e){if(!api)throw e;}}
+        if(urls.length||api||!canApi)spSave(key,urls,api);
+        return urls;
+      }
+      function attachMusicLinks(rec){
+        const sp=spotifyDirectURL(rec),ym=yandexDirectURL(rec);
+        if(sp)rec.spotifyAlbum=sp;if(ym)rec.yandexAlbum=ym;return rec;
+      }
+      async function enrichNewMusicLinks(rec){
+        attachMusicLinks(rec);
+        if(!navigator.onLine||rec.spotifyAlbum&&rec.yandexAlbum)return rec;
+        const jobs=[];if(!rec.spotifyAlbum)jobs.push(spotifyLookup(rec));if(!rec.yandexAlbum)jobs.push(ymLookup(rec));
+        let timer,timedOut=false;const owner=typeof localOwner==='function'?localOwner():'';
+        const completed=Promise.allSettled(jobs).then(()=>{
+          if(timedOut){render();if(owner)persistLateMusicLinks(rec.id,ymKey(rec),owner).catch(()=>{});}
+          scheduleYandexLookup();
+        });
+        await Promise.race([completed,new Promise(resolve=>{timer=setTimeout(()=>{timedOut=true;resolve();},16000);})]);clearTimeout(timer);
+        // Persist all resolved addresses as part of the original record write.
+        return attachMusicLinks(rec);
+      }
+      async function persistLateMusicLinks(id,key,owner){
+        if(!localReady||!navigator.locks)return;
+        for(let i=0;i<30;i++){
+          if(localOwner()!==owner)return;
+          const current=records.find(r=>r.id===id);
+          if(current&&!isWriting&&!localFlushing){
+            if(ymKey(current)!==key)return;
+            if(!$('formModal').classList.contains('hidden')&&$('fId').value===id)return;
+            const updated={...current};
+            if(!Object.prototype.hasOwnProperty.call(current,'spotifyAlbum')){const url=spotifyDirectURL(current);if(url)updated.spotifyAlbum=url;}
+            if(!Object.prototype.hasOwnProperty.call(current,'yandexAlbum')){const url=yandexDirectURL(current);if(url)updated.yandexAlbum=url;}
+            if(localEqual(current,updated))return;
+            isWriting=true;updateAuthUI();
+            try{await localStage(id,updated,current);}finally{isWriting=false;updateAuthUI();scheduleLocalFlush();}
+            return;
+          }
+          await new Promise(resolve=>setTimeout(resolve,1000));
+        }
+      }
+      async function findSpotifyForForm(){
+        const r={artist:$('fArtist').value.trim(),title:$('fTitle').value.trim()},key=ymKey(r),status=$('fSpotifyStatus'),box=$('fSpotifyOptions');
+        if(!r.artist||!r.title){status.textContent='Укажите исполнителя и альбом.';return;}
+        if(!navigator.onLine){status.textContent='Нет подключения к интернету.';return;}
+        const current=()=>ymKey({artist:$('fArtist').value,title:$('fTitle').value})===key;
+        $('findSpotifyAlbumBtn').disabled=true;box.replaceChildren();status.textContent='Ищем прямую ссылку…';
+        try{const urls=await spotifyLookup(r,true);if(!current())return;
+          if(urls.length===1){$('fSpotifyAlbum').value=urls[0];status.textContent='Адрес найден. Сохраните запись.';}
+          else if(urls.length>1){status.textContent='Несколько изданий. Выберите нужное.';for(const url of urls){
+            const row=document.createElement('div'),link=document.createElement('a'),btn=document.createElement('button');row.className='flex gap-2 items-center';link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=url.split('/').at(-1)+' ↗';link.className='text-emerald-400 text-xs';btn.type='button';btn.className='local-small-btn';btn.textContent='Выбрать';btn.onclick=()=>{if(current()){$('fSpotifyAlbum').value=url;status.textContent='Сохраните выбранную ссылку.';box.replaceChildren();}};row.append(link,btn);box.append(row);
+          }}else status.textContent='Ссылка не найдена. Подключите Spotify или вставьте адрес вручную.';
+        }catch(e){if(current())status.textContent='Не удалось найти ссылку. Вставьте адрес альбома вручную.';}
+        finally{$('findSpotifyAlbumBtn').disabled=false;}
+      }
+      const mbMusicInFlight=new Map(),mbMusicCache=new Map();
+      async function mbMusicLookup(r,force=false){
         const key=ymKey(r);
-        if(!ymFold(r.artist)||!ymFold(r.title))return [];
-        const direct=yandexDirectURL(r);if(direct&&!force)return [direct];
-        const seed=yandexAlbumURL(ymSeeds.get(key));if(seed)return [seed];
-        if(!force&&ymCache[key]&&Date.now()-ymCache[key].time<7*86400000)return ymCached(r);
-        if(ymInflight.has(key))return ymInflight.get(key);
+        if(!ymFold(r.artist)||!ymFold(r.title))return {yandex:[],spotify:[]};
+        if(mbMusicInFlight.has(key))return mbMusicInFlight.get(key);
+        if(!force&&mbMusicCache.has(key))return mbMusicCache.get(key);
         const task=(async()=>{
           const response=await ymFetch('release-group',{query:'releasegroup:'+ymQuote(r.title)+' AND artist:'+ymQuote(r.artist),limit:'10'});
           const groups=(response['release-groups']||[]).filter(g=>ymUUID(g.id)&&ymMatch(g,r));
-          let urls=[];
+          let yandex=[],spotify=[];
           if(groups.length===1){
             const group=await ymFetch('release-group/'+groups[0].id,{inc:'url-rels'});
-            urls=ymRelations(group);
-            if(!urls.length){
+            yandex=musicRelations(group,yandexAlbumURL);spotify=musicRelations(group,spotifyDirectURLValue);
+            if(!yandex.length||!spotify.length){
               const data=await ymFetch('release',{query:'rgid:'+groups[0].id+' AND format:"Digital Media"',limit:'5'});
               const releases=(data.releases||[]).filter(x=>ymUUID(x.id)&&ymMatch(x,r)).slice(0,3);
-              for(const release of releases){const info=await ymFetch('release/'+release.id,{inc:'url-rels'});urls.push(...ymRelations(info));}
+              const needY=!yandex.length,needS=!spotify.length;
+              for(const release of releases){const info=await ymFetch('release/'+release.id,{inc:'url-rels'});if(needY)yandex.push(...musicRelations(info,yandexAlbumURL));if(needS)spotify.push(...musicRelations(info,spotifyDirectURLValue));}
             }
           }
-          urls=[...new Set(urls)];ymSave(key,urls);return urls;
-        })();ymInflight.set(key,task);try{return await task;}finally{ymInflight.delete(key);}
+          const result={yandex:[...new Set(yandex)],spotify:[...new Set(spotify)]};mbMusicCache.set(key,result);return result;
+        })();mbMusicInFlight.set(key,task);try{return await task;}finally{mbMusicInFlight.delete(key);}
       }
+      async function ymLookup(r,force=false){
+        const key=ymKey(r);if(!ymFold(r.artist)||!ymFold(r.title))return [];
+        const direct=yandexDirectURL(r);if(direct&&!force)return [direct];
+        const seed=yandexAlbumURL(ymSeeds.get(key));if(seed)return [seed];
+        if(!force&&ymCache[key]&&Date.now()-ymCache[key].time<7*86400000)return ymCached(r);
+        const result=await mbMusicLookup(r,force);ymSave(key,result.yandex);
+        if(result.spotify.length&&!spCache[key]?.api)spSave(key,result.spotify);return result.yandex;
+      }
+      let ymRescan=false;
       function scheduleYandexLookup(){
-        if(ymRunning||!navigator.onLine||ymAutoLeft<=0)return;
-        clearTimeout(ymTimer);ymTimer=setTimeout(()=>lookupYandexCatalog(false),1200);
+        if(!navigator.onLine||ymAutoLeft<=0)return;
+        if(ymRunning){ymRescan=true;return;}
+        clearTimeout(ymTimer);ymTimer=setTimeout(()=>lookupYandexCatalog(false),800);
       }
       async function lookupYandexCatalog(manual=true){
-        if(ymRunning)return;if(!navigator.onLine){if(manual)showToast('Нет подключения к интернету','!');return;}
-        ymRunning=true;let count=0,changed=false;
+        if(ymRunning){ymRescan=true;return;}if(!navigator.onLine){if(manual)showToast('Нет подключения к интернету','!');return;}
+        ymRunning=true;let count=0,changed=false,errors=0;
         try{
-          const seen=new Set();
-          const items=records.filter(r=>{const key=ymKey(r);if(seen.has(key)||yandexDirectURL(r)||(!manual&&ymCache[key]&&Date.now()-ymCache[key].time<7*86400000))return false;seen.add(key);return true;});
+          const seen=new Set(),fresh=c=>c&&Date.now()-c.time<7*86400000,canApi=spHasToken();
+          const items=records.filter(r=>{
+            const key=ymKey(r);if(seen.has(key))return false;seen.add(key);
+            return (!yandexDirectURL(r)&&(manual||!fresh(ymCache[key])))||(!spotifyDirectURL(r)&&(manual||!fresh(spCache[key])||canApi&&!spCache[key]?.api));
+          });
           for(const record of items.slice(0,manual?24:ymAutoLeft)){
-            if(!navigator.onLine)break;
-            if(!manual)ymAutoLeft--;
-            try{const urls=await ymLookup(record,manual);if(urls.length===1){count++;changed=true;}}catch(e){if(manual)showToast('Поиск прерван: '+e.message,'!');break;}
+            if(!navigator.onLine)break;if(!manual)ymAutoLeft--;
+            const tasks=[];
+            if(!yandexDirectURL(record)&&(manual||!fresh(ymCache[ymKey(record)])))tasks.push(ymLookup(record,manual));
+            if(!spotifyDirectURL(record)&&(manual||!fresh(spCache[ymKey(record)])||canApi&&!spCache[ymKey(record)]?.api))tasks.push(spotifyLookup(record,manual));
+            const results=await Promise.allSettled(tasks);for(const result of results){if(result.status==='fulfilled'&&result.value.length===1){count++;changed=true;}else if(result.status==='rejected')errors++;}
+            if(changed){render();changed=false;}
+            if(errors>=3)break;
           }
-          if(changed)render();
-          if(manual)showToast('Найдено прямых ссылок: '+count+'. Остальные можно указать в редакторе.');
-        }finally{ymRunning=false;}
+          if(manual)showToast('Найдено ссылок: '+count+(errors?' · часть запросов не выполнена':'')+'. Остальные можно указать в редакторе.');
+        }finally{ymRunning=false;if(ymRescan){ymRescan=false;scheduleYandexLookup();}}
       }
       async function findYandexForForm(){
         const r={artist:$('fArtist').value.trim(),title:$('fTitle').value.trim()},key=ymKey(r);
@@ -2460,7 +2594,7 @@
           $('spotifyCoverToken').value='';
           spotifyAuthBusy=false;
           spotifyOAuthUI();
-          showToast('Spotify подключён. Можно искать обложки.');
+          showToast('Spotify подключён. Можно искать обложки и ссылки.');scheduleYandexLookup();
           return true;
         }catch(_){
           if(generation===spotifyAuthGeneration){spotifyAuthBusy=false;spotifyOAuthUI('Не удалось получить токен. Проверьте Client ID и Redirect URI в Spotify Dashboard.');showToast('Не удалось подключить Spotify','!');}
@@ -2733,7 +2867,7 @@
             if (!current() || !requireWriteAccess()) return;
             // Do not apply a search made for a previously edited album.
             if ($('fArtist').value.trim()!==q.artist || $('fTitle').value.trim()!==q.title || $('fYear').value!==q.year || $('fCatno').value.trim()!==q.catno || $('fLabel').value.trim()!==q.label || $('fCountry').value.trim()!==q.country) {showToast('Данные альбома изменились. Повторите поиск.','!');return;}
-            $('fCover').value=sorted[Number(btn.dataset.coverPick)].url;
+            const choice=sorted[Number(btn.dataset.coverPick)];$('fCover').value=choice.url;if(choice.source==='Spotify'&&!$('fSpotifyAlbum').value)$('fSpotifyAlbum').value=spotifyDirectURLValue(choice.page);
             invalidateCoverCache($('fCover').value);
             updateCoverPreview();
             controller.abort();
@@ -3095,9 +3229,11 @@
 
         $('addBtn').onclick = () => openForm(null);
         $('findCoverBtn').onclick = findCoverVariants;
+        $('findSpotifyAlbumBtn').onclick=findSpotifyForForm;
         $('findYandexAlbumBtn').onclick=findYandexForForm;
-        for(const id of ['fArtist','fTitle'])$(id).addEventListener('input',()=>{if(ymFormOriginURL&&ymKey({artist:$('fArtist').value,title:$('fTitle').value})!==ymFormOriginKey&&$('fYandexAlbum').value===ymFormOriginURL){$('fYandexAlbum').value='';$('fYandexStatus').textContent='Альбом изменён. Укажите новую ссылку.';}});
+        for(const id of ['fArtist','fTitle'])$(id).addEventListener('input',()=>{if(spFormOriginURL&&ymKey({artist:$('fArtist').value,title:$('fTitle').value})!==ymFormOriginKey&&$('fSpotifyAlbum').value===spFormOriginURL){$('fSpotifyAlbum').value='';$('fSpotifyStatus').textContent='Альбом изменён. Укажите новую ссылку.';}if(ymFormOriginURL&&ymKey({artist:$('fArtist').value,title:$('fTitle').value})!==ymFormOriginKey&&$('fYandexAlbum').value===ymFormOriginURL){$('fYandexAlbum').value='';$('fYandexStatus').textContent='Альбом изменён. Укажите новую ссылку.';}});
         $('findYandexCatalogBtn').onclick=()=>{$('dataMenu').classList.add('hidden');lookupYandexCatalog(true);};
+        $('spotifyCoverToken').addEventListener('change',()=>scheduleYandexLookup());
         $('spotifyCoverToken').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();findCoverVariants();}});
         $('spotifyClientId').value=spotifyGetSession()?.clientId||spotifyStoredClientId();
         spotifyOAuthUI();
@@ -3290,7 +3426,7 @@
           try {
             if (!requireWriteAccess()) return;
             if (file.size > 10 * 1024 * 1024) throw new Error('Файл больше 10 МБ. Разделите JSON на несколько файлов.');
-            const items = validateImport(JSON.parse(await file.text()));
+            const items = validateImport(JSON.parse(await file.text())).map(attachMusicLinks);
             if (!confirm('Добавить или обновить ' + items.length + ' записей в общей базе? Записи с совпадающими ID будут обновлены, остальные останутся.')) return;
             await runCloudWrite(() => importCloudRecords(items), 'Облачный импорт завершён: ' + items.length);
           } catch (err) {
@@ -3364,6 +3500,9 @@
             rating: Number($('fRating').value) || 0,
             createdAt: id ? (records.find((r) => r.id === id)?.createdAt || Date.now()) : Date.now()
           };
+          const spInput=$('fSpotifyAlbum').value.trim(),spURL=spotifyDirectURLValue(spInput);
+          if(spInput&&!spURL){showToast('Вставьте прямой адрес альбома Spotify','!');return;}
+          if(spURL||Object.prototype.hasOwnProperty.call(localFormBase||{},'spotifyAlbum'))payload.spotifyAlbum=spURL;
           const ymInput=$('fYandexAlbum').value.trim(),ymURL=yandexAlbumURL(ymInput);
           if(ymInput&&!ymURL){showToast('Вставьте прямой адрес альбома Яндекс Музыки','!');return;}
           if(ymURL||Object.prototype.hasOwnProperty.call(localFormBase||{},'yandexAlbum'))payload.yandexAlbum=ymURL;
