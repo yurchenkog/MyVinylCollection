@@ -270,7 +270,25 @@
     ::-webkit-scrollbar-track { background: #14141a; }
     ::-webkit-scrollbar-thumb { background: #2f2f3d; border-radius: 999px; }
     ::-webkit-scrollbar-thumb:hover { background: #434357; }
-  </style>
+  
+    /* Cloud overview / catalogue filters: independent of data-provider logic. */
+    .cloud-overview{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px;align-items:center}
+    .cloud-provider{display:flex;align-items:center;gap:12px;min-width:0;border:1px solid #2b2b34;border-radius:12px;padding:12px;background:#1a1a21;min-height:84px}
+    .cloud-provider[data-active="true"]{border-color:rgba(245,158,11,.38);background:linear-gradient(115deg,rgba(245,158,11,.055),#1a1a21 70%)}
+    .cloud-symbol{width:37px;height:37px;display:grid;place-items:center;flex:none;border-radius:10px;background:#24242b}
+    .cloud-symbol svg{width:23px;height:23px}.firebase-symbol{background:#332820}.yandex-symbol{background:#233044}
+    .cloud-information{min-width:0}.cloud-title{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:#fafafa;line-height:1.2}.cloud-active{font-weight:600;font-size:10px;color:#f5c46b;background:#3b3020;border-radius:5px;padding:3px 6px}
+    .cloud-active[hidden],.filter-badge[hidden],.filter-advanced[hidden],.filter-reset[hidden]{display:none!important}
+    .cloud-state{display:flex;align-items:center;gap:7px;margin-top:6px;font-size:12px;color:#dddde4;font-weight:600}.cloud-dot{width:8px;height:8px;flex:none;border-radius:50%;background:#a1a1aa}.cloud-dot[data-state="online"]{background:#34d399}.cloud-dot[data-state="waiting"],.cloud-dot[data-state="api"]{background:#fbbf24}.cloud-dot[data-state="error"]{background:#fb7185}
+    .cloud-detail{font-size:11px;color:#9393a0;margin-top:4px;line-height:1.45;overflow-wrap:anywhere}.cloud-note{font-size:11px;color:#a1a1aa;line-height:1.5;margin:10px 0 0 1px}
+    .filter-toolbar{display:grid;grid-template-columns:minmax(190px,1fr) minmax(110px,150px) minmax(128px,174px) auto auto;gap:8px;align-items:center}
+    .filter-control{min-width:0;max-width:100%;height:42px;border:1px solid #2d2d36;border-radius:10px;background:#1e1e26;color:#e4e4e7;font-size:13px;padding:0 12px;outline:none;transition:border-color .15s,background .15s}.filter-control:focus-visible{border-color:#f59e0b;outline:2px solid rgba(245,158,11,.16);outline-offset:1px}.filter-control::placeholder{color:#71717a}.filter-search input{padding-left:38px}.filter-expand{display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;cursor:pointer;font-weight:600}.filter-expand svg{width:17px;height:17px;flex:none}.filter-expand[aria-expanded="true"]{border-color:#c08322;color:#fbbf24;background:#29251f}.filter-badge{display:grid;place-items:center;min-width:18px;height:18px;padding:0 3px;border-radius:5px;background:#f59e0b;color:#18181b;font-size:10px}.filter-view{height:42px;justify-content:center;flex-shrink:0}
+    .filter-advanced{border-top:1px solid #2d2d36;margin-top:14px;padding-top:14px}.filter-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 12px}.filter-field{display:flex;flex-direction:column;gap:6px;color:#a1a1aa;font-size:12px;min-width:0;margin:0;padding:0;border:0}.filter-field legend{margin-bottom:6px;padding:0}.filter-field .filter-control{width:100%;height:38px}.filter-range{display:flex;gap:6px;align-items:center;min-width:0}.filter-range input{width:0!important;flex:1;min-width:0;padding:0 8px;appearance:textfield}.filter-range input::-webkit-outer-spin-button,.filter-range input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+    .filter-flags{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:14px}.filter-check{display:flex;align-items:center;gap:7px;color:#d4d4d8;font-size:13px;cursor:pointer}.filter-check input{accent-color:#f59e0b;width:16px;height:16px}
+    .filter-summary{display:flex;align-items:center;gap:9px;min-height:24px;margin-top:11px;flex-wrap:wrap}.filter-result{font-size:12px;font-weight:600;color:#d4d4d8;white-space:nowrap}.filter-chips{display:flex;gap:5px;flex-wrap:wrap;min-width:0;flex:1}.filter-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #3e3524;border-radius:6px;background:#2b251e;color:#f1ce8a;font-size:11px;line-height:1.3;padding:4px 7px;max-width:100%;overflow-wrap:anywhere}.filter-chip:hover{border-color:#f59e0b}.filter-reset{font-size:12px;color:#a1a1aa;white-space:nowrap;padding:3px 0}.filter-reset:hover{color:#fbbf24}
+    @media(max-width:1050px){.filter-toolbar{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto}.filter-search{grid-column:1/-1}.filter-fields{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @media(max-width:640px){.cloud-overview{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.cloud-provider{flex-direction:column;align-items:flex-start;gap:7px;min-height:122px;padding:10px}.cloud-symbol{width:29px;height:29px}.cloud-symbol svg{width:19px;height:19px}.cloud-overview #retrySyncBtn{grid-column:1/-1}.cloud-title{font-size:12px;gap:5px}.cloud-active{font-size:9px}.cloud-information{width:100%}.cloud-state{font-size:11px}.cloud-detail{font-size:10px}.filter-toolbar{grid-template-columns:1fr 1fr}.filter-search{grid-column:1/-1}.filter-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.filter-toolbar .filter-control{width:100%;font-size:12px}.filter-view{width:100%}.filter-summary{gap:7px}.filter-chips{order:3;flex-basis:100%}}
+</style>
 </head>
 <body class="min-h-screen antialiased selection:bg-amber-500/30 selection:text-amber-200 overflow-x-hidden">
 
@@ -338,18 +356,31 @@
   </header>
 
   <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-    <section class="rounded-2xl bg-vinyl-surface border border-vinyl-border p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3" aria-label="Синхронизация каталога">
-      <div class="flex items-start gap-3 min-w-0">
-        <span id="syncDot" class="mt-1.5 w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0" aria-hidden="true"></span>
-        <div>
-          <p id="syncStatus" role="status" aria-live="polite" class="text-sm font-semibold text-zinc-100">Подключение к общему каталогу…</p>
-          <p id="syncDescription" class="mt-0.5 text-xs text-zinc-400">Ожидание данных Firebase.</p>
+    <section class="rounded-2xl bg-vinyl-surface border border-vinyl-border p-3 sm:p-4" aria-label="Облачные базы">
+      <div class="cloud-overview">
+        <div id="firebaseStatusCard" class="cloud-provider" data-active="true">
+          <div class="cloud-symbol firebase-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 18 7.5 3l4 7 3-5L20 18l-7.5 4L5 18Z" fill="#ffb72b"/><path d="m5 18 8.5-9 6.5 9-7.5 4L5 18Z" fill="#f97316"/></svg></div>
+          <div class="cloud-information">
+            <div class="cloud-title"><strong>Firebase</strong><span id="firebaseActive" class="cloud-active">Активная</span></div>
+            <div class="cloud-state"><span id="firebaseDot" class="cloud-dot" data-state="waiting"></span><span id="firebaseStatus">Подключение…</span></div>
+            <div id="firebaseDetail" class="cloud-detail">Проверяем соединение</div>
+          </div>
         </div>
+        <div id="ydbStatusCard" class="cloud-provider" data-active="false">
+          <div class="cloud-symbol yandex-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M7 5h10M7 19h10" stroke="#7aa9ff" stroke-width="2" stroke-linecap="round"/><path d="M5 8h14v8H5z" stroke="#7aa9ff" stroke-width="1.7" rx="2"/><path d="M8 12h8" stroke="#7aa9ff" stroke-width="2" stroke-linecap="round"/></svg></div>
+          <div class="cloud-information">
+            <div class="cloud-title"><strong>Яндекс YDB</strong><span id="ydbActive" class="cloud-active" hidden>Активная</span></div>
+            <div class="cloud-state"><span id="ydbDot" class="cloud-dot" data-state="waiting"></span><span id="ydbStatus">Подключение…</span></div>
+            <div id="ydbDetail" class="cloud-detail">Проверяем соединение</div>
+          </div>
+        </div>
+        <button id="retrySyncBtn" type="button" class="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-vinyl-card border border-vinyl-border text-sm font-medium text-zinc-200 hover:border-amber-500 hover:text-amber-300 disabled:opacity-50 disabled:cursor-not-allowed transition" aria-label="Обновить каталог и проверить второе облако">
+          <svg id="refreshIcon" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 5v5h-5M4 19v-5h5M4.6 9a8 8 0 0 1 13.2-3L20 10M4 14l2.2 4A8 8 0 0 0 19.4 15"/></svg>
+          <span id="refreshText">Обновить</span>
+        </button>
       </div>
-      <button id="retrySyncBtn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-vinyl-card border border-vinyl-border text-sm font-medium text-zinc-200 hover:border-amber-500 hover:text-amber-300 disabled:opacity-50 disabled:cursor-not-allowed transition" aria-label="Обновить каталог из Firebase">
-        <svg id="refreshIcon" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 5v5h-5M4 19v-5h5M4.6 9a8 8 0 0 1 13.2-3L20 10M4 14l2.2 4A8 8 0 0 0 19.4 15"/></svg>
-        <span id="refreshText">Обновить</span>
-      </button>
+      <p id="syncStatus" role="status" aria-live="polite" class="sr-only">Подключение к общему каталогу…</p>
+      <p id="syncDescription" class="cloud-note">Обмен между базами выполняется по расписанию.</p>
     </section>
     <!-- Статистика -->
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -372,27 +403,46 @@
     </section>
 
     <!-- Поиск и фильтры -->
-    <section class="rounded-2xl bg-vinyl-surface border border-vinyl-border p-3 sm:p-4 flex flex-col lg:flex-row gap-3">
-      <div class="relative flex-1">
-        <svg class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
-        <input id="searchInput" type="text" placeholder="Поиск по исполнителю, альбому, треку, лейблу, цвету..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border focus:border-amber-500 outline-none text-sm text-white placeholder:text-zinc-500" />
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <select id="genreFilter" class="px-3 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border text-sm text-zinc-200 outline-none focus:border-amber-500">
-          <option value="">Все жанры</option>
+    <section class="rounded-2xl bg-vinyl-surface border border-vinyl-border p-3 sm:p-4" aria-label="Фильтры каталога">
+      <div class="filter-toolbar">
+        <div class="relative min-w-0 filter-search">
+          <svg class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+          <input id="searchInput" type="search" aria-label="Поиск по коллекции" placeholder="Исполнитель, альбом, трек, лейбл, цвет…" class="filter-control w-full pl-10 pr-3" />
+        </div>
+        <select id="genreFilter" aria-label="Жанр" class="filter-control"><option value="">Все жанры</option></select>
+        <select id="sortSelect" aria-label="Сортировка" class="filter-control">
+          <option value="newest">Сначала новые</option><option value="oldest">Сначала добавленные ранее</option>
+          <option value="rating_desc">По рейтингу</option><option value="artist">Исполнитель А–Я</option><option value="title">Альбом А–Я</option>
+          <option value="year_desc">Год: от новых</option><option value="year_asc">Год: от старых</option>
+          <option value="price_desc">Цена: по убыванию</option><option value="price_asc">Цена: по возрастанию</option>
         </select>
-        <select id="sortSelect" class="px-3 py-2.5 rounded-xl bg-vinyl-card border border-vinyl-border text-sm text-zinc-200 outline-none focus:border-amber-500">
-          <option value="newest">Сначала новые</option>
-          <option value="rating_desc">По рейтингу (высокий)</option>
-          <option value="artist">По исполнителю (А–Я)</option>
-          <option value="year_desc">По году (новые)</option>
-          <option value="year_asc">По году (старые)</option>
-          <option value="price_desc">По цене (дорогие)</option>
-        </select>
-        <div class="flex rounded-xl bg-vinyl-card border border-vinyl-border p-1">
+        <button id="toggleFiltersBtn" class="filter-control filter-expand" type="button" aria-expanded="false" aria-controls="advancedFilters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round"/><circle cx="8" cy="6" r="2" fill="#18181e"/><circle cx="16" cy="12" r="2" fill="#18181e"/><circle cx="10" cy="18" r="2" fill="#18181e"/></svg>Фильтры<span id="filterBadge" class="filter-badge" hidden>0</span></button>
+        <div class="flex rounded-xl bg-vinyl-card border border-vinyl-border p-1 filter-view">
           <button id="viewGridBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500 text-zinc-950 transition">Сетка</button>
           <button id="viewTableBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">Таблица</button>
         </div>
+      </div>
+      <div id="advancedFilters" class="filter-advanced" hidden>
+        <div class="filter-fields">
+          <label class="filter-field">Страна<select id="countryFilter" class="filter-control"><option value="">Все страны</option></select></label>
+          <label class="filter-field">Формат<select id="formatFilter" class="filter-control"><option value="">Все форматы</option></select></label>
+          <label class="filter-field">Количество дисков<select id="discsFilter" class="filter-control"><option value="">Все</option><option value="1">1×LP</option><option value="2">2×LP</option><option value="3+">3×LP и больше</option></select></label>
+          <label class="filter-field">Цвет винила<select id="colorFilter" class="filter-control"><option value="">Все цвета</option></select></label>
+          <label class="filter-field">Состояние пластинки<select id="conditionFilter" class="filter-control"><option value="">Любое</option></select></label>
+          <label class="filter-field">Рейтинг<select id="ratingFilter" class="filter-control"><option value="">Любой</option><option value="3">3★ и выше</option><option value="4">4★ и выше</option><option value="5">5★</option></select></label>
+          <fieldset class="filter-field"><legend>Год выпуска</legend><div class="filter-range"><input id="yearMin" type="number" min="0" step="1" inputmode="numeric" placeholder="От" aria-label="Год от" class="filter-control"><span>—</span><input id="yearMax" type="number" min="0" step="1" inputmode="numeric" placeholder="До" aria-label="Год до" class="filter-control"></div></fieldset>
+          <fieldset class="filter-field"><legend>Цена, ₽</legend><div class="filter-range"><input id="priceMin" type="number" min="0" step="1" inputmode="numeric" placeholder="От" aria-label="Цена от" class="filter-control"><span>—</span><input id="priceMax" type="number" min="0" step="1" inputmode="numeric" placeholder="До" aria-label="Цена до" class="filter-control"></div></fieldset>
+        </div>
+        <div class="filter-flags">
+          <label class="filter-check"><input id="favoriteFilter" type="checkbox"> Избранное</label>
+          <label class="filter-check"><input id="noPriceFilter" type="checkbox"> Без цены</label>
+          <label class="filter-check"><input id="noCoverFilter" type="checkbox"> Без обложки</label>
+        </div>
+      </div>
+      <div class="filter-summary">
+        <span id="filterResultCount" class="filter-result" role="status" aria-live="polite">0 релизов</span>
+        <div id="activeFilterChips" class="filter-chips"></div>
+        <button id="resetFiltersBtn" class="filter-reset" type="button" hidden>Сбросить фильтры</button>
       </div>
     </section>
 
@@ -726,6 +776,10 @@
       let isOwner = false;
       let viewMode = 'grid';
       let onlyFav = false;
+      const secondaryCloud = {firebase:{state:'waiting',text:'Не проверено',detail:'Ожидание проверки'},ydb:{state:'waiting',text:'Не проверено',detail:'Ожидание проверки'}};
+      let secondaryProbe = 0, secondaryProbeInFlight = false, secondaryProbeMode = null;
+      const advancedFilterIds=['countryFilter','formatFilter','discsFilter','colorFilter','conditionFilter','ratingFilter','yearMin','yearMax','priceMin','priceMax'];
+      const flagFilterIds=['favoriteFilter','noPriceFilter','noCoverFilter'];
       let pendingDeleteId = null;
       let activeSource = 'itunes';
       let cloudDb = null;
@@ -1261,18 +1315,58 @@
         }
         const live = cloudState === 'live';
         const bad = cloudState === 'error';
-        $('syncDot').className = 'mt-1.5 w-2.5 h-2.5 rounded-full shrink-0 ' +
-          (live ? 'bg-emerald-400' : bad ? 'bg-rose-400' : 'bg-amber-400');
-        $('syncStatus').textContent = isWriting ? (live ? 'Отправляем изменения в общую базу…' : 'Изменения ожидают восстановления связи…') :
-          live ? (yandexMode ? 'Яндекс YDB · онлайн' : 'Firebase · онлайн') :
-          bad ? 'Не удалось подключиться к общей базе' :
-          cloudState === 'offline' ? 'Нет связи с общей базой' : 'Подключение к общему каталогу…';
+        paintCloudOverview();
+        $('syncStatus').textContent = live ? (yandexMode ? 'Яндекс YDB · онлайн' : 'Firebase · онлайн') : bad ? 'Не удалось подключиться к общей базе' : 'Подключение к общему каталогу…';
         $('syncDescription').textContent = live
-          ? (yandexMode ? 'Сохранено в YDB. Обмен с Firebase выполняет облачная синхронизация.' : 'Изменения видны всем пользователям автоматически.') + (lastSync ? ' Обновлено: ' + lastSync.toLocaleTimeString('ru-RU') : '')
+          ? (isWriting ? 'Сохранение изменений в активной базе…' : 'Обмен между облаками выполняется по расписанию.')
           : (sourceLabel ? sourceLabel + '. ' : '') + (cloudError || 'Ожидание сервера. Редактирование недоступно.');
         $('retrySyncBtn').disabled = initializingCloud || isWriting || refreshingCloud;
         $('refreshIcon').classList.toggle('animate-spin', refreshingCloud);
         $('refreshText').textContent = refreshingCloud ? 'Обновляем…' : 'Обновить';
+      }
+
+      function paintCloudOverview() {
+        const active=yandexMode?'ydb':'firebase';
+        for(const provider of ['firebase','ydb']) {
+          const isActive=provider===active;
+          $(provider+'StatusCard').dataset.active=String(isActive);
+          $(provider+'Active').hidden=!isActive;
+          let status=secondaryCloud[provider];
+          if(isActive) {
+            status=cloudState==='live'?{state:'online',text:'Онлайн',detail:lastSync?'Данные обновлены в '+lastSync.toLocaleTimeString('ru-RU'):'Связь подтверждена'}:
+              cloudState==='error'?{state:'error',text:'Нет подключения',detail:cloudError||'Ошибка доступа к базе'}:
+              cloudState==='offline'?{state:'error',text:'Офлайн',detail:'Последняя сохранённая копия'}:
+              {state:'waiting',text:'Подключение…',detail:'Ожидаем подтверждение сервера'};
+          }
+          $(provider+'Dot').dataset.state=status.state;
+          $(provider+'Status').textContent=status.text;
+          $(provider+'Detail').textContent=status.detail;
+        }
+      }
+      async function probeOtherCloud(force=false) {
+        const provider=yandexMode?'firebase':'ydb';
+        if(!force&&secondaryProbeInFlight&&secondaryProbeMode===provider)return;
+        if(!navigator.onLine){secondaryCloud[provider]={state:'error',text:'Нет сети',detail:'Проверка недоступна'};paintCloudOverview();return;}
+        const token=++secondaryProbe;secondaryProbeInFlight=true;secondaryProbeMode=provider;
+        secondaryCloud[provider]={state:'waiting',text:'Проверяем…',detail:'Запрос доступности'};paintCloudOverview();
+        let result;
+        try{
+          const time=()=>new Date().toLocaleTimeString('ru-RU');
+          if(provider==='ydb'){
+            const response=await fetch(YANDEX_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'health'}),cache:'no-store',signal:AbortSignal.timeout(8000)});
+            let data;try{data=await response.json();}catch(_){}
+            if(!response.ok||data?.status!=='ok')throw new Error('HTTP '+response.status);
+            result={state:'api',text:'API доступен',detail:'Войдите через Яндекс ID для проверки базы · '+time()};
+          }else{
+            const url='https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(FIREBASE_CONFIG.projectId)+'/databases/(default)/documents/'+encodeURIComponent(CLOUD_COLLECTION)+'?pageSize=1&mask.fieldPaths=id';
+            const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(8000)});
+            if(response.status===401||response.status===403) result={state:'api',text:'Чтение не подтверждено',detail:'Доступ ограничен или требуется вход · '+time()};
+            else if(!response.ok)throw new Error('HTTP '+response.status);
+            else {const payload=await response.json();if(payload?.error)throw new Error('Ответ Firestore');result={state:'online',text:'Онлайн',detail:'Чтение подтверждено · '+time()};}
+          }
+        }catch(e){result={state:'error',text:'Нет подключения',detail:'Проверка не прошла · '+new Date().toLocaleTimeString('ru-RU')};}
+        if(token!==secondaryProbe)return;
+        secondaryProbeInFlight=false;secondaryCloud[provider]=result;paintCloudOverview();
       }
 
       function isOwnerUser(user) {
@@ -1366,13 +1460,13 @@
         yandexMode=true;yandexSession=session;cloudUser={uid:'yandex:'+session.user.id};isOwner=true;cloudEnabled=true;
         unsubscribeCloud?.();unsubscribeCloud=null;yandexGeneration++;cloudState='connecting';cloudError='';
         clearInterval(yandexPoll);yandexPoll=setInterval(()=>{if(yandexMode&&!document.hidden&&!isWriting&&!yandexLoading)loadYandexRecords();},300000);
-        updateAuthUI();
+        updateAuthUI();probeOtherCloud(true);
       }
       function leaveYandex(restart=true) {
         yandexMode=false;yandexSession=null;yandexGeneration++;yandexLoading=false;yandexRevisions.clear();yandexStorage(YANDEX_SESSION,null);yandexStorage(YANDEX_PENDING,null);
         clearInterval(yandexPoll);yandexPoll=null;cloudEnabled=false;isOwner=false;cloudUser=null;cloudState='connecting';
         $('spotifyCoverToken').value='';spotifyClearOAuth();closeModal('formModal');closeModal('confirmModal');closeModal('importModal');
-        updateAuthUI();if(restart){showToast('Вы вышли из Яндекс ID');initFirebase();}
+        updateAuthUI();probeOtherCloud(true);if(restart){showToast('Вы вышли из Яндекс ID');initFirebase();}
       }
       async function loadYandexRecords() {
         if(!yandexMode||yandexLoading)return false;
@@ -1417,12 +1511,13 @@
         }
         yandexStorage(YANDEX_SESSION,null);
         spotifyHandleCallback().catch(()=>spotifyOAuthUI('Не удалось обработать вход Spotify.'));
-        initFirebase();
+        initFirebase();probeOtherCloud();
       }
 
       async function refreshCatalog() {
         if (refreshingCloud || initializingCloud || isWriting) return;
         refreshingCloud = true;
+        probeOtherCloud(true);
         updateAuthUI();
         refreshTimer = setTimeout(() => {
           finishRefresh(false, 'Сервер не ответил. Сохранённые данные не изменены.');
@@ -1562,43 +1657,108 @@
         });
       }
 
-      function updateGenreOptions() {
-        const select = $('genreFilter');
-        const current = select.value;
-        const genres = parseGenres(records.flatMap((r) => parseGenres(r.genre))).sort((a, b) => a.localeCompare(b, 'ru'));
-        select.innerHTML = '<option value="">Все жанры</option>' + genres.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
-        select.value = genres.find((g) => g.toLowerCase() === current.toLowerCase()) || '';
+      function foldFilter(value) {
+        return String(value??'').normalize('NFKC').toLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
       }
-
+      function populateFilter(id, values, placeholder) {
+        const node=$(id);if(!node)return;
+        const current=node.value;
+        const choices=new Map();
+        for(const value of values){const text=String(value??'').trim(),key=foldFilter(text);if(text&&key&&!choices.has(key))choices.set(key,text);}
+        // Не сбрасываем фильтр при изменении данных: выбранное значение может временно исчезнуть.
+        if(current&&!choices.has(foldFilter(current)))choices.set(foldFilter(current),current);
+        const sorted=[...choices.values()].sort((a,b)=>a.localeCompare(b,'ru',{numeric:true}));
+        const options='<option value="">'+escapeHtml(placeholder)+'</option>'+sorted.map(v=>'<option value="'+escapeHtml(v)+'">'+escapeHtml(v)+'</option>').join('');
+        if(node.innerHTML!==options)node.innerHTML=options;
+        node.value=sorted.find(v=>foldFilter(v)===foldFilter(current))||'';
+      }
+      function updateGenreOptions() {
+        populateFilter('genreFilter',records.flatMap(r=>parseGenres(r.genre)),'Все жанры');
+        populateFilter('countryFilter',records.map(r=>r.country),'Все страны');
+        populateFilter('formatFilter',records.map(r=>r.format),'Все форматы');
+        populateFilter('colorFilter',records.flatMap(r=>getDiscColors(r)),'Все цвета');
+        populateFilter('conditionFilter',records.map(r=>r.mediaCond),'Любое');
+      }
+      function filterValue(id){return $(id)?.value||'';}
+      function numericFilter(id){const raw=filterValue(id).trim();return raw!==''&&Number.isFinite(Number(raw))?Math.max(0,Number(raw)):null;}
+      function filterRange(a,b){const x=numericFilter(a),y=numericFilter(b);return x!==null&&y!==null&&x>y?[y,x]:[x,y];}
       function getFiltered() {
-        const q = $('searchInput').value.trim().toLowerCase();
-        const genre = $('genreFilter').value;
-        const sort = $('sortSelect').value;
-
-        const list = records.filter((r) => {
-          if (onlyFav && !r.favorite) return false;
-          if (genre && !parseGenres(r.genre).some((g) => g.toLowerCase() === genre.toLowerCase())) return false;
-          if (q) {
-            const hay = [r.artist, r.title, r.genre, r.label, r.catno, r.country, r.color, r.tracklist, r.notes].join(' ').toLowerCase();
-            if (!hay.includes(q)) return false;
-          }
+        const query=foldFilter(filterValue('searchInput')).split(/\s+/).filter(Boolean);
+        const genre=foldFilter(filterValue('genreFilter')), country=foldFilter(filterValue('countryFilter'));
+        const format=foldFilter(filterValue('formatFilter')), color=foldFilter(filterValue('colorFilter'));
+        const condition=foldFilter(filterValue('conditionFilter')), discs=filterValue('discsFilter');
+        const rating=Number(filterValue('ratingFilter'))||0, sort=filterValue('sortSelect');
+        const [yearMin,yearMax]=filterRange('yearMin','yearMax'),[priceMin,priceMax]=filterRange('priceMin','priceMax');
+        const noPrice=Boolean($('noPriceFilter')?.checked),noCover=Boolean($('noCoverFilter')?.checked);
+        const list=records.filter(r=>{
+          if(onlyFav&&!r.favorite)return false;
+          if(genre&&!parseGenres(r.genre).some(g=>foldFilter(g)===genre))return false;
+          if(country&&foldFilter(r.country)!==country)return false;
+          if(format&&foldFilter(r.format)!==format)return false;
+          if(color&&!getDiscColors(r).some(c=>foldFilter(c)===color))return false;
+          if(condition&&foldFilter(r.mediaCond)!==condition)return false;
+          const n=Number(r.discs)||1;if(discs&&(discs==='3+'?n<3:n!==Number(discs)))return false;
+          if(rating&&(Number(r.rating)||0)<rating)return false;
+          const year=Number(r.year)||0, price=Number(r.price)||0;
+          if((yearMin!==null||yearMax!==null)&&(!year||yearMin!==null&&year<yearMin||yearMax!==null&&year>yearMax))return false;
+          if((priceMin!==null||priceMax!==null)&&(!price||priceMin!==null&&price<priceMin||priceMax!==null&&price>priceMax))return false;
+          if(noPrice&&price>0)return false;
+          if(noCover&&String(r.cover||'').trim())return false;
+          if(query.length){const hay=foldFilter([r.artist,r.title,r.genre,r.label,r.catno,r.country,r.color,r.tracklist,r.notes,r.year,r.format].join(' '));if(!query.every(term=>hay.includes(term)))return false;}
           return true;
         });
-
-        list.sort((a, b) => {
-          if (sort === 'rating_desc') return (Number(b.rating) || 0) - (Number(a.rating) || 0);
-          if (sort === 'artist') return (a.artist || '').localeCompare(b.artist || '', 'ru');
-          if (sort === 'year_desc') return (Number(b.year) || 0) - (Number(a.year) || 0);
-          if (sort === 'year_asc') return (Number(a.year) || 0) - (Number(b.year) || 0);
-          if (sort === 'price_desc') return (Number(b.price) || 0) - (Number(a.price) || 0);
-          return (b.createdAt || 0) - (a.createdAt || 0);
+        const textSort=(a,b)=>String(a||'').localeCompare(String(b||''),'ru',{numeric:true,sensitivity:'base'});
+        const numberSort=(a,b,field,desc)=>{let x=Number(a[field])||0,y=Number(b[field])||0;if(!x||!y)return x? -1:y?1:0;return desc?y-x:x-y;};
+        list.sort((a,b)=>{
+          let n=0;
+          if(sort==='rating_desc')n=numberSort(a,b,'rating',true);
+          else if(sort==='artist')n=textSort(a.artist,b.artist);
+          else if(sort==='title')n=textSort(a.title,b.title);
+          else if(sort==='year_desc'||sort==='year_asc')n=numberSort(a,b,'year',sort==='year_desc');
+          else if(sort==='price_desc'||sort==='price_asc')n=numberSort(a,b,'price',sort==='price_desc');
+          else n=sort==='oldest'?(a.createdAt||0)-(b.createdAt||0):(b.createdAt||0)-(a.createdAt||0);
+          return n||textSort(a.artist,b.artist)||textSort(a.title,b.title)||textSort(a.id,b.id);
         });
         return list;
+      }
+      function activeFilterItems(){
+        const labels={searchInput:'Поиск',genreFilter:'Жанр',countryFilter:'Страна',formatFilter:'Формат',discsFilter:'Диски',colorFilter:'Цвет',conditionFilter:'Состояние',ratingFilter:'Рейтинг',yearMin:'Год от',yearMax:'Год до',priceMin:'Цена от',priceMax:'Цена до'};
+        const items=[];
+        for(const id of ['searchInput','genreFilter',...advancedFilterIds]){
+          const node=$(id),v=node?.value?.trim();if(!v)continue;
+          const text=node.selectedOptions?.[0]?.textContent||v;
+          items.push({id,text:labels[id]+': '+text});
+        }
+        if(onlyFav)items.push({id:'favoriteFilter',text:'Избранное'});
+        if($('noPriceFilter')?.checked)items.push({id:'noPriceFilter',text:'Без цены'});
+        if($('noCoverFilter')?.checked)items.push({id:'noCoverFilter',text:'Без обложки'});
+        return items;
+      }
+      function clearOneFilter(id){
+        if(id==='favoriteFilter')onlyFav=false;
+        const el=$(id);if(el){if(flagFilterIds.includes(id))el.checked=false;else el.value='';}
+        render();
+      }
+      function resetFilters(){
+        for(const id of ['searchInput','genreFilter',...advancedFilterIds])$(id).value='';
+        for(const id of flagFilterIds)$(id).checked=false;
+        onlyFav=false;render();
+      }
+      function updateFilterUI(filtered){
+        const items=activeFilterItems();
+        const advanced=items.filter(i=>i.id!=='searchInput'&&i.id!=='genreFilter').length;
+        $('filterResultCount').textContent='Найдено: '+filtered.length+' из '+records.length;
+        $('filterBadge').hidden=!advanced;$('filterBadge').textContent=advanced;
+        $('resetFiltersBtn').hidden=!items.length;
+        $('favoriteFilter').checked=onlyFav;
+        $('statFavCard').setAttribute('aria-pressed',String(onlyFav));
+        $('activeFilterChips').innerHTML=items.map(i=>'<button type="button" class="filter-chip" data-clear-filter="'+escapeHtml(i.id)+'" title="Снять фильтр">'+escapeHtml(i.text)+' <span aria-hidden="true">×</span></button>').join('');
       }
 
       function render() {
         updateGenreOptions();
         const filtered = getFiltered();
+        updateFilterUI(filtered);
 
         const totalDiscs = records.reduce((s, r) => s + (Number(r.discs) || 1), 0);
         const totalFav = records.filter((r) => r.favorite).length;
@@ -2669,11 +2829,13 @@
         };
         window.addEventListener('offline', () => {
           cloudState = 'offline';
+          secondaryProbe++;secondaryProbeInFlight=false; const inactive=yandexMode?'firebase':'ydb';secondaryCloud[inactive]={state:'error',text:'Нет сети',detail:'Проверка недоступна'};
           cloudError = 'Нет подключения к интернету. Редактирование недоступно.';
           finishRefresh(false, cloudError);
           updateAuthUI();
         });
         window.addEventListener('online', () => {
+          probeOtherCloud(true);
           if (!isWriting) { if(yandexMode) loadYandexRecords(); else initFirebase(); }
         });
         $('openImportSourcesBtn').onclick = () => {
@@ -2771,6 +2933,12 @@
         $('searchInput').oninput = render;
         $('genreFilter').onchange = render;
         $('sortSelect').onchange = render;
+        $('toggleFiltersBtn').onclick = () => { const p=$('advancedFilters');p.hidden=!p.hidden;$('toggleFiltersBtn').setAttribute('aria-expanded',String(!p.hidden)); };
+        for(const id of advancedFilterIds)$(id).addEventListener($(id).type==='number'?'input':'change',render);
+        $('favoriteFilter').onchange=()=>{onlyFav=$('favoriteFilter').checked;render();};
+        for(const id of ['noPriceFilter','noCoverFilter'])$(id).onchange=render;
+        $('resetFiltersBtn').onclick=resetFilters;
+        $('activeFilterChips').addEventListener('click',e=>{const btn=e.target.closest('[data-clear-filter]');if(btn)clearOneFilter(btn.dataset.clearFilter);});
         $('statFavCard').onclick = () => {
           onlyFav = !onlyFav;
           render();
