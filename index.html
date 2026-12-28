@@ -642,6 +642,9 @@
         <p id="authError" class="hidden text-sm text-rose-400 break-words" role="alert"></p>
         <button id="authSubmit" type="submit" class="w-full px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-sm transition">Войти</button>
       </form>
+      <div class="border-t border-vinyl-border pt-3">
+        <button id="yandexLoginBtn" type="button" class="w-full px-4 py-2.5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-sm transition">Войти с Яндекс ID</button>
+      </div>
     </div>
   </div>
 
@@ -713,6 +716,12 @@
       ]);
       const CLOUD_COLLECTION = 'vinylvault_records';
 
+      const YANDEX_API = 'https://functions.yandexcloud.net/d4eo8p4r878nhk3t5o11';
+      const YANDEX_SESSION = 'vinyl_yandex_session_v4';
+      const YANDEX_PENDING = 'vinyl_yandex_pending_v4';
+      let yandexMode = false, yandexSession = null, yandexLoading = false, yandexGeneration = 0;
+      let yandexRevisions = new Map(), yandexFormRevision = null, yandexDeleteRevision = null;
+      let yandexPoll = null;
       let records = [];
       let isOwner = false;
       let viewMode = 'grid';
@@ -1224,25 +1233,26 @@
       }
 
       function canWrite() {
-        return cloudEnabled && cloudState === 'live' && isOwner && cloudUser && firebaseModules && !authBusy;
+        return cloudEnabled && cloudState === 'live' && isOwner && cloudUser && (yandexMode ? yandexSession && Date.now()<yandexSession.expiresAt : firebaseModules) && !authBusy;
       }
 
       function updateAuthUI() {
         document.querySelectorAll('.owner-only').forEach((el) => el.classList.toggle('hidden', !isOwner));
         $('authBtn').textContent = cloudUser ? 'Выйти' : 'Вход редактора';
-        $('authBtn').disabled = !firebaseModules || isWriting || authBusy;
+        $('authBtn').disabled = isWriting || authBusy;
+        $('yandexLoginBtn').disabled = isWriting || authBusy;
         $('authSubmit').disabled = authBusy || !firebaseModules;
         $('authSubmit').textContent = authBusy ? 'Входим…' : 'Войти';
         $('authCloseBtn').disabled = authBusy;
         $('authEmail').disabled = authBusy;
         $('authPassword').disabled = authBusy;
-        $('modeSubtitle').textContent = isOwner ? 'Режим редактирования · ' + (cloudUser?.email || 'Редактор') : 'Режим просмотра · Гость';
+        $('modeSubtitle').textContent = isOwner ? 'Режим редактирования · ' + (yandexMode ? 'Яндекс ID' : cloudUser?.email || 'Редактор') : 'Режим просмотра · Гость';
         $('exportLegacyBtn').classList.toggle('hidden', !legacyRecords.length);
         $('seedCloudBtn').classList.toggle('hidden', !legacyRecords.length || !isOwner);
         if(!isOwner) $('spotifyCoverToken').value='';
         const disabled = !canWrite() || isWriting;
         for (const id of ['addBtn', 'seedCloudBtn', 'importJsonInput', 'openImportSourcesBtn', 'confirmDeleteBtn', 'detailEditBtn', 'detailDeleteBtn', 'detailCoverBtn', 'findCoverBtn']) {
-          if ($(id)) $(id).disabled = disabled;
+          if ($(id)) $(id).disabled = disabled || (yandexMode && ['seedCloudBtn','importJsonInput'].includes(id));
         }
         const submit = $('recordForm').querySelector('[type="submit"]');
         if (submit) {
@@ -1254,11 +1264,11 @@
         $('syncDot').className = 'mt-1.5 w-2.5 h-2.5 rounded-full shrink-0 ' +
           (live ? 'bg-emerald-400' : bad ? 'bg-rose-400' : 'bg-amber-400');
         $('syncStatus').textContent = isWriting ? (live ? 'Отправляем изменения в общую базу…' : 'Изменения ожидают восстановления связи…') :
-          live ? 'Общий каталог · онлайн' :
+          live ? (yandexMode ? 'Яндекс YDB · онлайн' : 'Firebase · онлайн') :
           bad ? 'Не удалось подключиться к общей базе' :
           cloudState === 'offline' ? 'Нет связи с общей базой' : 'Подключение к общему каталогу…';
         $('syncDescription').textContent = live
-          ? 'Изменения видны всем пользователям автоматически.' + (lastSync ? ' Обновлено: ' + lastSync.toLocaleTimeString('ru-RU') : '')
+          ? (yandexMode ? 'Сохранено в YDB. Обмен с Firebase выполняет облачная синхронизация.' : 'Изменения видны всем пользователям автоматически.') + (lastSync ? ' Обновлено: ' + lastSync.toLocaleTimeString('ru-RU') : '')
           : (sourceLabel ? sourceLabel + '. ' : '') + (cloudError || 'Ожидание сервера. Редактирование недоступно.');
         $('retrySyncBtn').disabled = initializingCloud || isWriting || refreshingCloud;
         $('refreshIcon').classList.toggle('animate-spin', refreshingCloud);
@@ -1285,7 +1295,7 @@
 
       function requireWriteAccess() {
         if (isWriting) { showToast('Дождитесь окончания синхронизации', '!'); return false; }
-        if (!isOwner) { showToast('Войдите как редактор по электронной почте и паролю', '!'); return false; }
+        if (!isOwner) { showToast('Войдите как редактор через Firebase или Яндекс ID', '!'); return false; }
         if (!canWrite()) { showToast('Нет подтверждённого соединения с общей базой', '!'); return false; }
         return true;
       }
@@ -1324,6 +1334,92 @@
         updateAuthUI();
       }
 
+      function yandexStorage(key, value) {
+        try { if(arguments.length===1)return JSON.parse(sessionStorage.getItem(key)||'null'); if(value===null)sessionStorage.removeItem(key); else sessionStorage.setItem(key,JSON.stringify(value)); return true; } catch (_) {return arguments.length===1?null:false;}
+      }
+      async function yandexRequest(action, data={}, authenticated=true) {
+        if(authenticated && (!yandexSession || Date.now()>=yandexSession.expiresAt))throw new Error('Сессия Яндекс ID истекла. Войдите снова.');
+        const response=await fetch(YANDEX_API,{method:'POST',headers:{'Content-Type':'application/json',...(authenticated?{'X-Vinyl-Session':yandexSession.token}:{})},body:JSON.stringify({action,...data}),cache:'no-store',signal:AbortSignal.timeout(25000)});
+        let answer;try{answer=await response.json();}catch(_){throw new Error('Яндекс API HTTP '+response.status);}
+        if(!response.ok||answer.status!=='ok'){
+          if(response.status===401&&authenticated){leaveYandex(false);initFirebase();}
+          throw new Error(answer.message||'Яндекс API HTTP '+response.status);
+        }
+        return answer;
+      }
+      async function beginYandex() {
+        if(authBusy||isWriting)return;
+        if(location.origin!=='https://yurchenkog.github.io'){showToast('Откройте винилотеку на GitHub Pages через HTTPS','!');return;}
+        authBusy=true;updateAuthUI();
+        try{
+          const bytes=crypto.getRandomValues(new Uint8Array(32));
+          const nonce=btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+          if(!yandexStorage(YANDEX_PENDING,{nonce,time:Date.now()}))throw new Error('Хранилище браузера недоступно');
+          const result=await yandexRequest('start',{browser_nonce:nonce},false);
+          const url=new URL(result.authorization_url);
+          if(url.origin!=='https://oauth.yandex.ru'||url.pathname!=='/authorize')throw new Error('Неверный адрес входа');
+          location.assign(url.href);
+        }catch(e){yandexStorage(YANDEX_PENDING,null);$('authError').textContent=e.message;$('authError').classList.remove('hidden');}
+        finally{authBusy=false;updateAuthUI();}
+      }
+      function activateYandex(session) {
+        yandexMode=true;yandexSession=session;cloudUser={uid:'yandex:'+session.user.id};isOwner=true;cloudEnabled=true;
+        unsubscribeCloud?.();unsubscribeCloud=null;yandexGeneration++;cloudState='connecting';cloudError='';
+        clearInterval(yandexPoll);yandexPoll=setInterval(()=>{if(yandexMode&&!document.hidden&&!isWriting&&!yandexLoading)loadYandexRecords();},300000);
+        updateAuthUI();
+      }
+      function leaveYandex(restart=true) {
+        yandexMode=false;yandexSession=null;yandexGeneration++;yandexLoading=false;yandexRevisions.clear();yandexStorage(YANDEX_SESSION,null);yandexStorage(YANDEX_PENDING,null);
+        clearInterval(yandexPoll);yandexPoll=null;cloudEnabled=false;isOwner=false;cloudUser=null;cloudState='connecting';
+        $('spotifyCoverToken').value='';spotifyClearOAuth();closeModal('formModal');closeModal('confirmModal');closeModal('importModal');
+        updateAuthUI();if(restart){showToast('Вы вышли из Яндекс ID');initFirebase();}
+      }
+      async function loadYandexRecords() {
+        if(!yandexMode||yandexLoading)return false;
+        const generation=yandexGeneration;yandexLoading=true;
+        try{
+          let cursor='',all=[],revisions=new Map(),pages=0;
+          do{
+            if(++pages>500)throw new Error('Слишком много страниц каталога');
+            const r=await yandexRequest('list',{cursor});
+            if(!Array.isArray(r.items))throw new Error('Некорректный ответ YDB');
+            for(const item of r.items){if(revisions.has(item.id)||typeof item.revision!=='string')throw new Error('Неполный ответ YDB');revisions.set(item.id,item.revision);all.push(item);}
+            if(r.next&&r.next===cursor)throw new Error('Нет продвижения по каталогу');
+            cursor=r.next;
+          }while(cursor);
+          if(!yandexMode||generation!==yandexGeneration)return false;
+          yandexRevisions=revisions;cloudState='live';cloudError='';
+          applyConfirmedSnapshot({forEach:fn=>all.forEach(item=>fn({id:item.id,data:()=>item.data}))});
+          sourceLabel='Последняя подтверждённая копия YDB';finishRefresh(true,'Каталог обновлён из Яндекс YDB');return true;
+        }catch(e){if(yandexMode&&generation===yandexGeneration){cloudState='error';cloudError=e.message;finishRefresh(false,e.message);}return false;}
+        finally{if(generation===yandexGeneration){yandexLoading=false;updateAuthUI();}}
+      }
+      async function initializeCloudProvider() {
+        const url=new URL(location.href),state=url.searchParams.get('state');
+        const pending=yandexStorage(YANDEX_PENDING);
+        if(state?.startsWith('vinyl-yandex-') || pending&&url.searchParams.has('error')&&!state?.startsWith('vinyl-spotify-')){
+          const code=url.searchParams.get('code');const error=url.searchParams.get('error');
+          for(const k of ['code','state','cid','error','error_description'])url.searchParams.delete(k);
+          history.replaceState(null,'',url.href);yandexStorage(YANDEX_PENDING,null);
+          try{
+            if(error||!code||!pending?.nonce||Date.now()-pending.time>600000)throw new Error('Вход отменён или время входа истекло');
+            const session=await yandexRequest('exchange',{code,state,browser_nonce:pending.nonce},false);
+            if(!yandexStorage(YANDEX_SESSION,session))throw new Error('Не удалось сохранить сессию');
+            activateYandex(session);await loadYandexRecords();showToast('Вход через Яндекс ID подтверждён');return;
+          }catch(e){showToast(e.message,'!');}
+        }
+        const session=yandexStorage(YANDEX_SESSION);
+        if(session?.token&&session.user?.id&&Date.now()<session.expiresAt){
+          activateYandex(session);
+          // Не открываем редактирование, пока YDB не подтвердит сессию и записи.
+          await loadYandexRecords();
+          spotifyHandleCallback().catch(()=>spotifyOAuthUI('Не удалось обработать вход Spotify.'));return;
+        }
+        yandexStorage(YANDEX_SESSION,null);
+        spotifyHandleCallback().catch(()=>spotifyOAuthUI('Не удалось обработать вход Spotify.'));
+        initFirebase();
+      }
+
       async function refreshCatalog() {
         if (refreshingCloud || initializingCloud || isWriting) return;
         refreshingCloud = true;
@@ -1331,18 +1427,19 @@
         refreshTimer = setTimeout(() => {
           finishRefresh(false, 'Сервер не ответил. Сохранённые данные не изменены.');
         }, 15000);
-        await initFirebase();
+        if (yandexMode) await loadYandexRecords(); else await initFirebase();
         if (cloudState === 'error') finishRefresh(false, cloudError || 'Не удалось обновить каталог');
       }
 
       function startCloudListener() {
-        if (!firebaseModules) return;
+        if (!firebaseModules || yandexMode) return;
         unsubscribeCloud?.();
         cloudState = 'connecting';
         cloudError = '';
         updateAuthUI();
         const { fsMod, colRef } = firebaseModules;
         unsubscribeCloud = fsMod.onSnapshot(colRef, { includeMetadataChanges: true }, (snap) => {
+          if (yandexMode) return;
           if (snap.metadata.fromCache) {
             cloudState = 'offline';
             cloudError = '';
@@ -1357,6 +1454,7 @@
           }
           updateAuthUI();
         }, (err) => {
+          if (yandexMode) return;
           console.warn('Firestore listener:', err);
           cloudState = 'error';
           cloudError = readableCloudError(err);
@@ -1366,8 +1464,8 @@
       }
 
       async function initFirebase() {
-        if (initializingCloud) return;
-        if (firebaseModules) { startCloudListener(); return; }
+        if (initializingCloud || yandexMode) return;
+        if (firebaseModules) { cloudEnabled = true; cloudUser=cloudAuth.currentUser||null; isOwner=isOwnerUser(cloudUser); startCloudListener(); return; }
         initializingCloud = true;
         cloudState = 'connecting';
         cloudError = '';
@@ -1385,6 +1483,7 @@
           firebaseModules = { authMod, fsMod, colRef };
           cloudEnabled = true;
           unsubscribeAuth = authMod.onAuthStateChanged(cloudAuth, (user) => {
+            if (yandexMode) return;
             const wasOwner=isOwner;
             cloudUser = user || null;
             isOwner = isOwnerUser(user);
@@ -1395,6 +1494,7 @@
           });
           startCloudListener();
         } catch (err) {
+          if (yandexMode) return;
           console.warn('Firebase init:', err);
           cloudEnabled = false;
           cloudState = 'error';
@@ -1411,6 +1511,7 @@
         updateAuthUI();
         try {
           await action();
+          if (yandexMode) await loadYandexRecords();
           // Firebase разрешает промис записи лишь после подтверждения сервером.
           showToast(successMessage);
           return true;
@@ -1425,6 +1526,7 @@
       }
 
       async function upsertCloudRecord(rec, isEditing) {
+        if(yandexMode) return yandexRequest(isEditing?'update':'create', {record:rec, ...(isEditing?{revision:yandexFormRevision}:{})});
         const { fsMod, colRef } = firebaseModules;
         const ref = fsMod.doc(colRef, rec.id);
         // updateDoc не восстанавливает запись, удалённую другим владельцем во время редактирования.
@@ -1433,11 +1535,13 @@
       }
 
       async function deleteCloudRecord(id) {
+        if(yandexMode) return yandexRequest('delete',{id,revision:yandexDeleteRevision});
         const { fsMod, colRef } = firebaseModules;
         await fsMod.deleteDoc(fsMod.doc(colRef, String(id)));
       }
 
       async function importCloudRecords(items) {
+        if(yandexMode) throw new Error('Пакетный импорт пока доступен только через Firebase.');
         const { fsMod, colRef } = firebaseModules;
         const batch = fsMod.writeBatch(cloudDb);
         items.forEach((rec) => batch.set(fsMod.doc(colRef, rec.id), rec));
@@ -1445,6 +1549,7 @@
       }
 
       async function migrateLegacyRecords() {
+        if(yandexMode) throw new Error('Перенос локального каталога пока доступен только через Firebase.');
         const { fsMod, colRef } = firebaseModules;
         const items = validateImport(legacyRecords);
         // Существующие облачные записи не перезаписываем. Все чтения идут до записей.
@@ -1701,6 +1806,7 @@
           delBtn.onclick = () => {
             if (!requireWriteAccess()) return;
             pendingDeleteId = r.id;
+            yandexDeleteRevision=yandexRevisions.get(r.id)||null;
             $('confirmText').textContent = `Удалить «${r.title}» (${r.artist})?`;
             openModal('confirmModal');
           };
@@ -1713,6 +1819,7 @@
         if (!requireWriteAccess()) return;
         $('formTitle').textContent = rec && rec.id ? 'Редактировать пластинку' : 'Добавить пластинку';
         $('fId').value = rec?.id || '';
+        yandexFormRevision=yandexRevisions.get(rec?.id)||null;
         $('fArtist').value = rec?.artist || '';
         $('fTitle').value = rec?.title || '';
         $('fYear').value = rec?.year || '';
@@ -2567,7 +2674,7 @@
           updateAuthUI();
         });
         window.addEventListener('online', () => {
-          if (!isWriting) initFirebase();
+          if (!isWriting) { if(yandexMode) loadYandexRecords(); else initFirebase(); }
         });
         $('openImportSourcesBtn').onclick = () => {
           if (!requireWriteAccess()) return;
@@ -2586,9 +2693,10 @@
         bindModalDismissal();
 
         $('authBtn').onclick = async () => {
-          if (!firebaseModules || isWriting || authBusy) return;
-          const { authMod } = firebaseModules;
-          if (cloudUser) {
+          if (isWriting || authBusy) return;
+          if(yandexMode){leaveYandex();return;}
+          const authMod = firebaseModules?.authMod;
+          if (cloudUser && authMod) {
             authBusy = true;
             updateAuthUI();
             try {
@@ -2613,6 +2721,7 @@
           }
         };
 
+        $('yandexLoginBtn').onclick = beginYandex;
         $('authForm').onsubmit = async (e) => {
           e.preventDefault();
           if (!firebaseModules || authBusy || isWriting) return;
@@ -3055,9 +3164,8 @@
       loadRecords();
       updateAuthUI();
       bindEvents();
-      spotifyHandleCallback().catch(()=>spotifyOAuthUI('Не удалось обработать вход Spotify.'));
       render();
-      initFirebase();
+      initializeCloudProvider().catch(()=>{leaveYandex(false);initFirebase();});
       try { startCoverCache(); } catch (error) {
         document.querySelectorAll('img[data-cover-original]').forEach(img=>img.src=img.dataset.coverOriginal);
         console.info('Кеш обложек недоступен:',error);
